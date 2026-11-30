@@ -28,6 +28,14 @@ Confirmed by Kent (2026-11-30):
   argument 'group'" (the group was passed both by position and by keyword).
 
 Awaiting verification:
+- Joining two letters (drag on the letter page) failed with "not enough values to unpack": the
+  conflict check walked the characters of the letter's NAME instead of its members.
+- Letter (macrosort) pages, pooled: the profile shown beside a word is now that word's own profile
+  (it named another pool member's: flowɪr under CCVCCCVC). A letter's right cycle button steps
+  through its POOLS, one per pool group, not through each profile of one pool.
+- "Nothing but Quit" after the join page: removing a pooled group from a letter (same-slice
+  conflict) no longer fails on the unit's second item; errors in background (after()) threads now
+  go to the log instead of the terminal only.
 
 - **Sorting pooled: the next word comes up faster.** After each click, every
   group button's count was recomputed by scanning the whole lexicon once per
@@ -41,7 +49,10 @@ Awaiting verification:
 - **Sorting pooled: presorting happens once, not on every "Sort!".** The
   status cleanup deleted profiles with no groups yet, and with them the record
   that they had been presorted (and pooled); a pool almost always has such
-  members. They are now kept.
+  members. They are now kept. Losing them also re-ran the once-only pool
+  reconcile (unverifying shared groups) and re-presorted hand-sorted words
+  (malaria, tarantula back into 'a'). Presorting a pool now never touches a
+  word that already has a group.
 - **Sorting pooled: the join page moves on after "different".** Two groups
   that no profile in the pool has both of (e.g. '1' and 'ʲu') could never count
   as told apart, so the same pair came back after every answer.

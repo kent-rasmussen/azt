@@ -6,6 +6,7 @@ from utilities import logsetup
 log=logsetup.getlog(__name__)
 from frontend import ui
 from utilities import file, executables
+from backend.core import locations
 try:
     from io_put import sound
 except Exception as e:
@@ -905,6 +906,7 @@ class SortGroupButtonFrame(ui.Frame,_GroupButtonFrame):
         self.kwargs['alwaysrefreshable']=True
         self.getexample(**self.kwargs)
         self.again()
+        self._tell_glyph_frame()
         self.kwargs['goback']=False #don't keep going on next
     def cycleable(self):
         """Is there more than one example to cycle through?
@@ -1250,6 +1252,7 @@ class SortGroupButtonFrame(ui.Frame,_GroupButtonFrame):
         self.kwargs['alwaysrefreshable']=True
         self.getexample(**self.kwargs)
         self.again()
+        self._tell_glyph_frame()
     def updatecount(self,n=None):
         # log.info(_("Updating count for group {group} (n={n})").format(group=self.group,n=n))
         if n is not None:
@@ -1317,14 +1320,41 @@ class SortGroupButtonFrame(ui.Frame,_GroupButtonFrame):
         # whole string, so each segment is its own Label in a row: that also
         # handles a check naming SEVERAL positions (C1=C2 → **C**V**C**V), which
         # inline markup would need anyway.
-        profile=self.kwargs.get('profile')
+        profile,check=self.shown_profile_check()
         col=self.ncolumns()
-        if self.check_segments_row(self,self.check,profile,column=col) is None:
+        if self.check_segments_row(self,check,profile,column=col) is None:
             # Not a positional check (or no profile): keep the two-line form
             # rather than show a profile with nothing marked, which would say
             # less than what it replaced.
-            text=f"{profile}\n{self.check}" if profile else self.check
+            text=f"{profile}\n{check}" if profile else check
             ui.Label(self, text=text, column=col)
+    def shown_profile_check(self):
+        """(profile, check) of the example word now SHOWN. Pooled, the example can
+        come from any profile of the pool, so the group's own (profile, check) —
+        one pool member's — named another word's shape (Kent 2026-11-30: flowɪr
+        'flour' under CCVCCCVC). Same location, the example's own profile."""
+        profile,check=self.kwargs.get('profile'),self.check
+        sense=getattr(self,'_sense',None)
+        if sense is None or not profile or not check:
+            return profile,check
+        try:
+            ftype=self.program.params.ftype()
+            p=sense.cvprofilevalue(ftype) or sense.cvprofilemachinevalue(ftype)
+            if p and p!=profile:
+                loc=locations.check_location(profile,check)
+                cs=[c for _p,c in locations.members(loc,[p])] if loc else []
+                if cs:
+                    return p,cs[0]
+        except Exception as e:
+            log.info("shown profile: kept %s %s (%r)",profile,check,e)
+        return profile,check
+    def _tell_glyph_frame(self):
+        """A letter row shows its shown item's profile; keep it on this example."""
+        if isinstance(getattr(self,'parent',None), SortGlyphGroupButtonFrame):
+            try:
+                self.parent._show_check(self)
+            except Exception as e:
+                log.info("glyph row check display not updated (%r)",e)
     def unsortbutton(self):
         t=_("<= resort *this* *word*")
         usbkwargs=self.buttonkwargs()
@@ -1471,8 +1501,8 @@ class SortGlyphGroupButtonFrame(ui.Frame,_GroupButtonFrame):
         if f is not None:
             for w in f.winfo_children():
                 w.destroy()
-            row=self.check_segments_row(f,item.check,
-                        item.kwargs.get('profile'),row=0,column=0,sticky='')
+            profile,check=item.shown_profile_check()
+            row=self.check_segments_row(f,check,profile,row=0,column=0,sticky='')
             if row is not None:
                 self.check_label['text']=''
                 # The segments sit ON the cycle control, so they must cycle too —
@@ -1481,7 +1511,7 @@ class SortGlyphGroupButtonFrame(ui.Frame,_GroupButtonFrame):
                     w.bind('<Button-1>', self.next_item, add='+')
                     w.bind('<Button-3>', self._prev_item_only, add='+')
                 return
-        self.check_label['text']=item.check
+        self.check_label['text']=check if f is not None else item.check
     def make_refresh(self):
         self.refresh_frame=ui.Frame(self,col=2,border=True,sticky='nsew')
         # self.check_label=ui.Label(self.refresh_frame, text='', #to show check
@@ -1622,7 +1652,17 @@ class SortGlyphGroupButtonFrame(ui.Frame,_GroupButtonFrame):
         self._var=ui.BooleanVar()
         self._n=ui.IntVar()
         self.make_refresh()
-        for item in self.program.alphabet.glyph_members()[self.group]:
+        # ONE ITEM PER POOL GROUP. Pooled, a letter holds a group once per pool
+        # member (profile), but each shows examples from the whole pool, so
+        # cycling members changed only the profile, never the word (Kent
+        # 2026-11-30). The right button cycles POOLS (locations); the left one
+        # cycles the pool's words, and the profile follows the word.
+        seen=set()
+        for item in sorted(self.program.alphabet.glyph_members()[self.group]):
+            unit=tuple(self.program.alphabet.unit_items(item))
+            if unit in seen:
+                continue
+            seen.add(unit)
             log.debug(_("Making Glyph member {item} button").format(item=item))
             self.make_sgbf(item, **kwargs)
         if self.items:

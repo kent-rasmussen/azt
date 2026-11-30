@@ -338,7 +338,11 @@ class Segments(Senses):
                                     check=m_check,_member=True).get('presorted'):
                     continue
                 rx=self.rxdict.rx.get(m_check)
-                senses=set(self.program.slices.senses(ps=m_ps,profile=m_profile))
+                # ...nor a WORD with a group already: a re-run (its member's
+                # 'presorted' lost) put hand-sorted malaria and tarantula back in
+                # 'a', unverifying 'a' pool-wide (Kent 2026-11-30)
+                senses={s for s in self.program.slices.senses(ps=m_ps,profile=m_profile)
+                        if self.getitemgroup(s,m_check) in ('','None',None)}
                 unsortedids|=senses
                 if rx is None:
                     continue

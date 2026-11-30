@@ -211,12 +211,15 @@ class Alphabet():
     def join_glyphs(self,x,y):
         log.info(f"Running Alphabet.join_glyphs")
         d=self.glyph_members()
-        for i in x:
+        # MEMBERS, not the names: `for i in x` walked the letters of the glyph's
+        # NAME ('ow' → 'o','w') and parse_verificationcode('o') raised
+        # (Kent 2026-11-30, a drag-join on the letter page).
+        for i in list(d.get(x,())):
             # log.info(f"Checking {i} for conflicts in {y} {d[y]}")
             if self.conflicting_items(i,y):
                 ErrorNotice(_("item {item} conflicts with glyph {glyph}").format(item=i, glyph=y),wait=True)
                 return
-        for i in y:
+        for i in list(d.get(y,())):
             # log.info(f"Checking {i} for conflicts in {x} {d[x]}")
             if self.conflicting_items(i,x):
                 ErrorNotice(_("item {item} conflicts with glyph {glyph}").format(item=i, glyph=x),wait=True)
@@ -311,10 +314,14 @@ class Alphabet():
         self.glyph_members(d)
         log.debug(_("Alphabet.add_glyph_member done."))
     def rm_glyph_member(self,item,glyph=None):
-        #If this raises KeyError, use discard
         d=self.glyph_members()
         if glyph:
-            d[glyph].remove(item)
+            # discard: pooled, remove_item_from_glyph takes a whole UNIT out, so
+            # the kick loop's next member of that unit is already gone — remove()
+            # raised KeyError in an after() thread and left a "nothing but Quit"
+            # screen (Kent 2026-11-30, suspected; the traceback went to stderr).
+            if glyph in d:
+                d[glyph].discard(item)
         else:
             for glyph in [g for g,m in d.items() if item in m]:
                 d[glyph].remove(item)
@@ -714,6 +721,8 @@ class Alphabet():
                 keep=nondigit[0] if nondigit else ms[0]
                 kept=self.parse_verificationcode(keep)['group']
                 for m in ms:
+                    if m not in self.glyph_members().get(glyph,()):
+                        continue # already out, with its unit
                     if self.parse_verificationcode(m)['group']!=kept: #not keep's unit
                         self.remove_item_from_glyph(m,glyph)
                         kicked.append((m,glyph,keep))

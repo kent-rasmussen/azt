@@ -1861,6 +1861,12 @@ class App:
             log.info(set(['parent']))
     def __init__(self,program):
         sys.excepthook = self.handle_exception
+        # Webview after() runs callbacks in threading.Timer threads; an exception
+        # there went to stderr only, never the log — so a maybesort that died
+        # left a "nothing but Quit" screen and a log that just stopped
+        # (Kent 2026-11-30, after "Maybe Macrosort").
+        threading.excepthook = lambda a: self.handle_exception(
+                                a.exc_type, a.exc_value, a.exc_traceback)
         self.show_scaling_from_windows()
         self.file = file.getfile(__file__)
         if hasattr(sys,'_MEIPASS') and sys._MEIPASS is not None:
