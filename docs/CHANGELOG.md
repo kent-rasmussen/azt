@@ -19,6 +19,29 @@
 - ?check on bug with getprofile in reports bringing up taskchooser; fixed in other tasks, but not reports?
 - make showoriginalorthographyinreports a UI switch
 
+# Version 1.15.61 (2026-11-30)
+
+Confirmed by Kent (2026-11-30):
+
+- **"Resort this word" works again.** It crashed twice in a row: first on an
+  empty check/profile, then with "setitemgroup() got multiple values for
+  argument 'group'" (the group was passed both by position and by keyword).
+
+Awaiting verification:
+
+- **Sorting pooled: the next word comes up faster.** After each click, every
+  group button's count was recomputed by scanning the whole lexicon once per
+  pool member, twice per group, which left about 3 s with nothing in the log
+  before the next word. Counts now read only each member's own slice, once.
+  (Kent: "better".)
+- **Sorting pooled: the page after a join or verify loads faster.** The status
+  rebuild rebuilt the whole pool once for every check of the profile (6 s,
+  silent); it now rebuilds the profile's own checks, then walks the current
+  pool once. The log now gives the rebuild's time.
+- **Drag to sort.** On the sort page, the word being sorted can be dragged
+  onto a group to put it there, as clicking the group does; on the macrosort
+  page, likewise the group being sorted onto a letter. Clicking still works.
+
 # Version 1.15.60 (2026-11-24)
 
 Confirmed by Kent (2026-11-24):

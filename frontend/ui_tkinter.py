@@ -999,6 +999,10 @@ class Gridded():
         # <Enter>/<Leave>, so a joinable sort-group button (made draggable
         # after its tooltip and hover colour were bound) lost both (Kent
         # 2026-11-11: no tooltips on the profile sort's groups).
+        if self.dragthreshold:
+            # a clickable button (the sort groups) keeps its OWN hover look;
+            # the drag look comes only in a drag (dnd_enter/dnd_leave/on_drag_start)
+            return
         self.bind("<Enter>", self.dnd_focus_on, add='+')
         self.bind("<Leave>", self.dnd_focus_off, add='+')
     def _arm_drag(self,event):
@@ -1126,14 +1130,34 @@ class Gridded():
     def dnd_accept(self, source, event):
         if self.droppable:
             return self
+    DND_LOOK=('background','highlightbackground','highlightthickness')
     def dnd_focus_on(self,event=None):
+        # Remember the widget's OWN look first, so focus_off puts THAT back.
+        # Forcing theme.background and highlightthickness=0 on <Leave> stripped
+        # the border and colour a sort-group button was built with, so a button
+        # once hovered looked unlike its neighbours (Kent 2026-11-25).
+        if getattr(self,'_dnd_rest',None) is None:
+            rest={}
+            for k in self.DND_LOOK:
+                try:
+                    rest[k]=self[k]
+                except Exception:
+                    pass
+            self._dnd_rest=rest
         if self.initial_widget:
             self['highlightbackground']='black'
             self['highlightthickness']=1
         self['background']=self.theme.activebackground
     def dnd_focus_off(self,event=None):
-        self['background']=self.theme.background
-        self['highlightthickness']=0
+        rest=getattr(self,'_dnd_rest',None)
+        self._dnd_rest=None
+        if rest is None:
+            return #never focused: nothing to undo
+        for k,v in rest.items():
+            try:
+                self[k]=v
+            except Exception:
+                pass
     def dnd_enter(self, source, event):
         self.dnd_focus_on()
     def dnd_motion(self, source, event):

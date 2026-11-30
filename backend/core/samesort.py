@@ -53,6 +53,27 @@ class SameSort:
         full = [sense] + [s for s in self.sets[setid] if s is not sense]
         if whole:
             return full
+        # SORTING POOLED, the page is the POOL, not the slice (Kent 2026-11-25): narrowing to the
+        # current profile hid a set's members in the pool's other profiles — the "Same word" list
+        # showed only this profile's, closed itself once those were split off, and a sort written
+        # to the set skipped the rest.
+        task = getattr(self.program, 'task', None)
+        try:
+            pool = task.pool_members() if hasattr(task, 'pool_members') else []
+        except Exception as e:
+            log.info("sameSort: no pool to narrow to ({e})".format(e=e))
+            pool = []
+        if pool:
+            ftype = self.program.params.ftype()
+            slots = {(ps, p) for ps, p, _c in pool}
+            def inpool(s):
+                return (s.psvalue(), s.cvprofilevalue(ftype)) in slots
+            try:
+                if inpool(sense):
+                    return [s for s in full if s is sense or inpool(s)]
+            except Exception as e:
+                log.info("sameSort: not narrowed to the pool ({e})".format(e=e))
+            return full
         inside = getattr(getattr(self.program, 'slices', None), 'in_current', None)
         try:
             if inside is not None and inside(sense):

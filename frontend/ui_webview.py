@@ -6261,8 +6261,9 @@ class Toplevel(_WebviewWidget):
                                                  innerh, self._FIT_PAD))
         # SHRINKS AS WELL AS GROWS, which is what tkinter does and what the
         # surplus space complaint was about. Capped above by the display.
-        want_w = min(cw + pad_w, availw)
-        want_h = min(ch + pad_h, availh)
+        capw, caph = self._client_avail(availw, availh)
+        want_w = min(cw + pad_w, capw)
+        want_h = min(ch + pad_h, caph)
         # Ignore differences too small to be worth a resize flicker — but
         # STILL PLACE THE WINDOW. Centring used to sit after this guard, so a
         # window that was already the right size was never positioned: in
@@ -6434,6 +6435,7 @@ class Toplevel(_WebviewWidget):
                 # so the read and the write are on the same thread and the
                 # same instant.
                 dw, dh = _inset_of(win)
+                self._deco = (dw, dh) # for _client_avail
                 w, h = w + dw, h + dh
                 try:
                     geom = gdk.Geometry()
@@ -6476,10 +6478,11 @@ class Toplevel(_WebviewWidget):
                                    else 'has neither set_size_request nor '
                                         'setMinimumSize'))
             return False
-        if availw:
-            w = min(w, int(availw))
-        if availh:
-            h = min(h, int(availh))
+        capw, caph = self._client_avail(availw, availh) # decoration goes on below
+        if capw:
+            w = min(w, int(capw))
+        if caph:
+            h = min(h, int(caph))
 
         def _min(w=w, h=h):
             # FRAME UNITS here too — the same reasoning as the hint path
@@ -6487,6 +6490,7 @@ class Toplevel(_WebviewWidget):
             # for the window, decorations included, and the client area of
             # the window it produces is that much smaller.
             dw, dh = _inset_of(win)
+            self._deco = (dw, dh) # for _client_avail
             w, h = w + dw, h + dh
             setter(w, h)
             if getattr(self, '_min_said', None) != (w, h):
@@ -7075,6 +7079,16 @@ class Toplevel(_WebviewWidget):
                            else "the window manager's choice for the first "
                                 "window"))
 
+    def _client_avail(self, availw, availh):
+        """The largest CLIENT area that fits the display: the display less the
+        window's decoration. `resize()` is in client units, so capping a client
+        size at the whole screen put the title bar's height (89px here) below
+        the bottom edge — a "Same word" list scrolled but its window ran off
+        the screen (Kent 2026-11-25). The decoration is the one read when the
+        minimum size was pinned (`_inset_of`); (0, 0) until then."""
+        dw, dh = getattr(self, '_deco', (0, 0))
+        return (max(1, int(availw) - dw) if availw else availw,
+                max(1, int(availh) - dh) if availh else availh)
     def _grow_if_overflowing(self, availw, availh):
         """Ask the DISPLAYED page whether it is being clipped, and grow.
 
@@ -7118,8 +7132,9 @@ class Toplevel(_WebviewWidget):
         if ow <= 2 and oh <= 2:
             self._grow_tries = 0
             return
-        want_w = min(innerw + max(ow, 0), availw)
-        want_h = min(innerh + max(oh, 0), availh)
+        capw, caph = self._client_avail(availw, availh)
+        want_w = min(innerw + max(ow, 0), capw)
+        want_h = min(innerh + max(oh, 0), caph)
         if want_w <= innerw and want_h <= innerh:
             return          # nothing left to give; the page will scroll
         self._grow_tries = tries + 1

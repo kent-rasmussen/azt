@@ -37,6 +37,21 @@ def members(status, cvt, location, ps=ALL):
     return out
 
 
+def members_from_profiles(profilesbysense, location, ps=ALL):
+    """[(ps, profile, check)] of the pool over EVERY profile the lexicon has — profilesbysense is
+    {ps: {profile: [senses]}} (SliceDict._profilesbysense) — not just those with a status node yet
+    (Kent 2026-11-25: 't' was pooled over CVC and CVCC only). Ad hoc groups aren't profiles and drop
+    out (locations finds no check in them)."""
+    out = []
+    for p in sorted(k for k, v in profilesbysense.items() if isinstance(v, dict)) \
+            if ps == ALL else [ps]:
+        profiles = profilesbysense.get(p) or {}
+        for profile, check in locations.members(location, sorted(profiles)):
+            if profiles.get(profile):
+                out.append((p, profile, check))
+    return out
+
+
 def _groups(node):
     return list(node.get('groups') or [])
 

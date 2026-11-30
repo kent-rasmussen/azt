@@ -797,6 +797,16 @@ class SettingsUI(object):
         self.program.mainwindow.status.updateparserautolevel()
         if window:      # None when the value was set in place, not in a dialog
             window.destroy()
+    def setsortpooled(self,choice,window=None):
+        """'pooled' (groups of profiles) or 'single' (one profile at a time)."""
+        self.sortpooled=(choice=='pooled')
+        self.storesettingsfile()
+        self.program.status_dirty=True #the to-sort lists change with the mode
+        status=self.program.mainwindow.status
+        status.updatesortpooled()
+        status.maybeboard() #the highlight shows what "Sort!" will sort
+        if window:
+            window.destroy()
     ALL_PS='<all ps>' # the ps chooser's "All": every ps sorts together (segments)
     def setps(self,choice,window=None):               # see setanalang
         # "All" keeps the current ps as the page's own and pools across every ps

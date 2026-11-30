@@ -19,13 +19,12 @@ def task(pooled=True, all_ps=False, check='C2', profile='CVC', ps='Noun', senses
     for s in senses:
         bysp.setdefault((s.ps, s.profile), []).append(s)
     slices = NS(profile=lambda: profile, ps=lambda: ps,
-                inslice=lambda lst, ps=None, profile=None: [s for s in lst
-                                                             if s in bysp.get((ps, profile), [])])
+                senses=lambda ps=None, profile=None: bysp.get((ps, profile), []))
     program = NS(sorting_pooled=pooled, sorting_all_ps=all_ps, status=status, slices=slices,
                  params=NS(check=lambda: check, ftype=lambda: 'lc'))
     t = Categories()
     t.program, t.cvt = program, 'C'
-    t.getsensesingroup = lambda c, g: [s for s in senses if s.groups.get(c) == g]
+    t.getitemgroup = lambda s, c: s.groups.get(c)
     return t
 
 

@@ -17,6 +17,16 @@ def test_members_are_the_nodes_whose_check_sorts_the_location():
     assert P.members(status, 'C', '#C') == [('Noun', 'CV', 'C1'), ('Noun', 'CVC', 'C1')]
 
 
+def test_members_come_from_every_profile_the_lexicon_has():
+    # not only those with a status node yet (Kent: 't' was pooled over CVC and CVCC only)
+    bysense = {'Noun': {'CV': ['a'], 'CVC': ['b'], 'CVCV': ['c'], 'VC': ['d'], 'mine': ['e'],
+                        'CCV': []},
+               'Verb': {'CVC': ['f']}}
+    assert P.members_from_profiles(bysense, '#C', ps='Noun') == [
+        ('Noun', 'CV', 'C1'), ('Noun', 'CVC', 'C1'), ('Noun', 'CVCV', 'C1')]
+    assert ('Verb', 'CVC', 'C1') in P.members_from_profiles(bysense, '#C')
+
+
 def test_groups_are_the_union_and_done_needs_every_member_that_has_the_group():
     a = node(['p', 't'], done=['p', 't'])
     b = node(['p', 'k'], done=['k'])

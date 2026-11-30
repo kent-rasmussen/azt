@@ -7,8 +7,14 @@ def locs(profile):
 
 
 def test_edges_only():
-    assert locs('CV') == ['#C', 'V#']
     assert locs('VC') == ['#V', 'C#']
+
+
+def test_a_words_only_vowel_is_named_from_the_start_even_at_the_end():
+    # Kent 2026-11-25: CV's V1 is V1#C (with CVC's, CVCV's V1); later final vowels stay V#
+    assert locs('CV') == ['#C', 'V1#C']
+    assert locs('CCV') == ['#C', 'C2 CC_', 'V1#C']
+    assert locs('VCV') == ['#V', 'C1#V', 'V#']
 
 
 def test_one_vowel_word_is_word_initial():
@@ -22,7 +28,7 @@ def test_alternating_beginnings_are_named_by_the_first_segment():
 
 def test_runs_of_the_other_type_collapse():
     # Kent: V1#C = V1 CV_, CCV_, CCCV_; C1#V = C1 VC_, VVC_; V2#C = CVCV_, CVCCV_, CCVCV_; V2#V = VCV_, VCCV_
-    assert locs('CCV')[2] == 'V#' and locs('CCVC')[2] == locs('CCCVC')[3] == 'V1#C'
+    assert locs('CCV')[2] == locs('CCVC')[2] == locs('CCCVC')[3] == 'V1#C'
     assert locs('VVCV')[2] == 'C1#V'
     assert locs('CVCVC')[3] == locs('CVCCVC')[4] == locs('CCVCVC')[4] == 'V2#C'
     assert locs('VCVC')[2] == locs('VCCVC')[3] == 'V2#V'
@@ -31,7 +37,6 @@ def test_runs_of_the_other_type_collapse():
 def test_runs_of_the_same_type_are_spelled_out():
     assert locs('CVVC') == ['#C', 'V1#C', 'V2 CVV_', 'C#']
     assert locs('CVCCV') == ['#C', 'V1#C', 'C2#C', 'C3 CVCC_', 'V#']
-    assert locs('CCV') == ['#C', 'C2 CC_', 'V#']
 
 
 def test_consonant_types_and_marks_reduce_to_plain_c_and_v():
@@ -57,7 +62,7 @@ def test_coverage_lists_what_the_top_profiles_leave_out():
     counts = {'CV': 10, 'CVCV': 8, 'CVC': 1, 'VCV': 1}
     tops, needed, uncovered = L.coverage(counts, top=2)
     assert tops == ['CV', 'CVCV']
-    assert needed == ['#C', 'V#', 'V1#C', 'C2#C']
+    assert needed == ['#C', 'V1#C', 'C2#C', 'V#']
     assert uncovered == [('CVC', ['C#']), ('VCV', ['#V', 'C1#V'])]   # ties: shorter, then A–Z
 
 
@@ -92,9 +97,9 @@ def test_carry_keeps_what_did_not_move_and_renames_it():
 
 
 def test_carry_drops_what_moved():
-    # CV → VCV: C1 was #C, now C1#V, rechecked; the final vowel is still V# (V1 → V2), kept
+    # CV → VCV: C1 was #C, now C1#V; V1 was V1#C, now #V: both rechecked, nothing kept
     add, set_ann, clear = L.carry('VCV', {'CV': ['C1=p', 'V1=a']}, {'C1': 'p', 'V1': 'a'})
-    assert add == ['V2=a'] and set_ann == {'V2': 'a'} and clear == ['C1', 'V1']
+    assert add == [] and set_ann == {} and clear == ['C1', 'V1']
 
 
 def test_carry_ignores_codes_the_annotation_no_longer_holds_and_existing_ones():
@@ -129,4 +134,4 @@ def test_carry_keeps_pooled_verification_pooled():
 def test_report_shows_merges_and_ends_with_the_summary():
     text = '\n'.join(L.report({'CV': 10, 'CVN': 2, 'VCV': 1}, top=1))
     assert 'CVC ← CVN(2)' in text
-    assert 'SUMMARY' in text and 'VCV (1): also needs #V, C1#V' in text
+    assert 'SUMMARY' in text and 'VCV (1): also needs #V, C1#V, V#' in text

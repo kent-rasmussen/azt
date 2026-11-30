@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 15:19-0600\n"
+"POT-Creation-Date: 2026-11-25 15:29-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -937,7 +937,7 @@ msgstr ""
 #: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:402
 #: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:407
 #: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:419
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5116
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5145
 msgid "Collaboration"
 msgstr ""
 
@@ -1787,8 +1787,8 @@ msgstr ""
 #: /home/kentr/bin/AZT/azt/frontend/composites.py:236
 #: /home/kentr/bin/AZT/azt/frontend/config/settings_ui.py:93
 #: /home/kentr/bin/AZT/azt/frontend/error_notice.py:93
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1663
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5254
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1636
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5283
 #: /home/kentr/bin/AZT/azt/frontend/ui_tkinter.py:254
 #: /home/kentr/bin/AZT/azt/tasks/tasks.py:1199
 #: /home/kentr/bin/AZT/azt/tasks/tasks.py:2361
@@ -1802,7 +1802,7 @@ msgid "Confirm this combination of affixes?"
 msgstr ""
 
 #: /home/kentr/bin/AZT/azt/backend/core/lexicon.py:1969
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5058
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5087
 msgid "Yes!"
 msgstr ""
 
@@ -3363,8 +3363,8 @@ msgstr ""
 
 #: /home/kentr/bin/AZT/azt/backend/reporting/generator.py:529
 #: /home/kentr/bin/AZT/azt/backend/reporting/generator.py:973
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3812
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5334
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3841
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5363
 msgid "All"
 msgstr ""
 
@@ -3939,17 +3939,17 @@ msgid "Which profile fits this word?"
 msgstr ""
 
 #: /home/kentr/bin/AZT/azt/frontend/sort_buttons.py:309
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:704
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:677
 msgid "(every simple profile here is already used)"
 msgstr ""
 
 #: /home/kentr/bin/AZT/azt/frontend/sort_buttons.py:312
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:706
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:679
 msgid "Other… (set a profile by hand)"
 msgstr ""
 
 #: /home/kentr/bin/AZT/azt/frontend/sort_buttons.py:316
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:711
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:684
 msgid "Cancel — go back"
 msgstr ""
 
@@ -3959,7 +3959,7 @@ msgid "Set a {cls} profile by hand"
 msgstr ""
 
 #: /home/kentr/bin/AZT/azt/frontend/sort_buttons.py:370
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:743
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:716
 msgid ""
 "⚠ Setting a profile by hand is a linguist’s call — work with your language "
 "team."
@@ -4028,12 +4028,12 @@ msgid "it doesn’t fit"
 msgstr ""
 
 #: /home/kentr/bin/AZT/azt/frontend/sort_buttons.py:435
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:761
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:734
 msgid "Use this profile"
 msgstr ""
 
 #: /home/kentr/bin/AZT/azt/frontend/sort_buttons.py:437
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:764
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:737
 msgid "← Back"
 msgstr ""
 
@@ -4199,134 +4199,112 @@ msgstr ""
 msgid "Continue without these words"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:538
-#, python-brace-format
-msgid "Sorting groups of profiles: {location}"
-msgstr ""
-
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:539
-msgid "(none for this check)"
-msgstr ""
-
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:540
-msgid "Sort one profile at a time"
-msgstr ""
-
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:542
-#, python-brace-format
-msgid "Sorting one profile: {profile}"
-msgstr ""
-
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:544
-msgid "Sort groups of profiles"
-msgstr ""
-
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:653
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:626
 #, python-brace-format
 msgid "These words aren’t {group}…"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:674
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:647
 msgid "What is this group really?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:675
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:648
 #, python-brace-format
 msgid "These words are all marked {group}. What should they be?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:741
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:714
 msgid "Set a profile by hand"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:745
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:718
 #, python-brace-format
 msgid "This renames EVERY word marked {group}."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:746
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:719
 #, python-brace-format
 msgid "It must be {beg}-initial, {end}-final, and {n} syllable(s)"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:757
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:730
 #, python-brace-format
 msgid "‘{p}’ doesn’t fit this class."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:943
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:916
 msgid "This is a duplicate group"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1418
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1391
 msgid "How many syllables?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1430
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1403
 #, python-brace-format
 msgid "Shorter ({n})"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1433
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1406
 #, python-brace-format
 msgid "Longer ({n})"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1436
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1409
 #: /home/kentr/bin/AZT/azt/tasks/bulk_asr.py:121
 #: /home/kentr/bin/AZT/azt/tasks/texts.py:199
 #: /home/kentr/bin/AZT/azt/tasks/texts.py:1087
 msgid "Cancel"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1533
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1506
 msgid "Shorter"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1534
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1507
 msgid "Longer"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1584
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1557
 #, python-brace-format
 msgid "The same word, {n} times: click to see each, or to split one off"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1605
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1578
 msgid "Same word"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1656
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1629
 msgid "Split off"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1660
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1633
 msgid "Not the same word: sort this one on its own"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1907
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1880
 msgid "Same"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1911
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1884
 msgid "Different"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1962
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1935
 msgid "Which profile is correct?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1964
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1937
 msgid "We are joining these profiles; which is correct?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1984
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2623
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1957
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2647
 #, python-brace-format
 msgid "{n} words"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1986
+#: /home/kentr/bin/AZT/azt/frontend/sort_ui.py:1959
 msgid "← Back (don’t join these)"
 msgstr ""
 
@@ -4524,7 +4502,7 @@ msgstr ""
 
 #: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:65
 #: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:94
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4507
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4536
 #, python-brace-format
 msgid "{azt} Dictionary and Orthography Checker"
 msgstr ""
@@ -4604,12 +4582,12 @@ msgid "Showing menus"
 msgstr ""
 
 #: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:207
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3329
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3358
 msgid "Show Menus"
 msgstr ""
 
 #: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:209
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3331
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3360
 msgid "Hide Menus"
 msgstr ""
 
@@ -4622,8 +4600,8 @@ msgid "Do"
 msgstr ""
 
 #: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:241
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3079
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3100
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3108
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3129
 msgid "Reports"
 msgstr ""
 
@@ -4682,12 +4660,12 @@ msgid "Advanced"
 msgstr ""
 
 #: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:292
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3319
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3348
 msgid "Change to another Database (Restart)"
 msgstr ""
 
 #: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:295
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3323
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3352
 #: /home/kentr/bin/AZT/azt/tasks/texts.py:355
 msgid "Back to the main lexicon"
 msgstr ""
@@ -4761,7 +4739,7 @@ msgid "{name} will now restart to apply this."
 msgstr ""
 
 #: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:414
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4273
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4302
 msgid "Synchronizing with your team"
 msgstr ""
 
@@ -4825,7 +4803,7 @@ msgid "Update {azt}"
 msgstr ""
 
 #: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:538
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3326
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3355
 msgid "Share data to USB"
 msgstr ""
 
@@ -4891,8 +4869,8 @@ msgid "{language} (switch)"
 msgstr ""
 
 #: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1041
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5284
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5300
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5313
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5329
 #, python-brace-format
 msgid "just use {name}"
 msgstr ""
@@ -4925,8 +4903,8 @@ msgid "change this field"
 msgstr ""
 
 #: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1363
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2029
 #: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2053
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2077
 msgid "all words"
 msgstr ""
 
@@ -5077,371 +5055,393 @@ msgstr ""
 msgid "change the number of columns used for sort buttons"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1793
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1776
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1779
+msgid "groups of profiles"
+msgstr ""
+
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1777
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1780
+msgid "one profile at a time"
+msgstr ""
+
+#. Translators: {mode} is "groups of profiles" or "one profile at a time".
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1790
+#, python-brace-format
+msgid "Sorting {mode}"
+msgstr ""
+
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1796
+msgid ""
+"sort a check across every profile where it is the same, or in one profile at "
+"a time"
+msgstr ""
+
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1817
 #, python-brace-format
 msgid "Showing {n} words per page"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1799
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1823
 msgid ""
 "change how many words appear per page when sorting syllables — fewer means "
 "each page appears faster but there are more of them; tune to this machine"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1835
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1859
 #, python-brace-format
 msgid "Max profiles: {profiles}; Max lexical categories: {pss}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1841
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1865
 msgid "change how many syllable profiles to report"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1849
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1873
 msgid "change how many lexical categories to report (2 = Noun and Verb)"
 msgstr ""
 
 #. Translators: {kinds} is one kind of check, e.g. "Vowels".
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1870
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5426
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1894
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5455
 #, python-brace-format
 msgid "{kinds} (only)"
 msgstr ""
 
 #. Translators: {kinds} is e.g. "Vowels" or "Consonants and Vowels".
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1901
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1925
 #, python-brace-format
 msgid "Run all checks for {kinds}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1908
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1932
 msgid "change which kinds of check to run"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1942
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2015
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1966
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2039
 msgid "…loading"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1974
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1998
 #, python-brace-format
 msgid "Parse with confirmation at {parser_levels}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1981
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2005
 msgid "change this confirmed parse level"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1985
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2009
 #, python-brace-format
 msgid "Parse automatically at {parser_levels}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:1992
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2016
 msgid "change this auto parse level"
 msgstr ""
 
 #. Translators: {sense} is one word with its gloss, or "all words".
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2061
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2085
 #, python-brace-format
 msgid "Parsing {sense}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2067
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2091
 msgid "change this sense to do"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2182
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2206
 msgid "Syllable profile progress"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2185
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2209
 msgid "Progress for"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2194
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2218
 msgid "Change Part of Speech"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2245
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2269
 msgid "Nothing to see here..."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2409
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2433
 msgid "Word-final"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2409
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2433
 msgid "Word-initial"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2410
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2434
 msgid "Syllables"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2461
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2485
 msgid "Verified"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2462
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2486
 #, python-brace-format
 msgid "{n} words to verify (part {x})"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2571
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2595
 msgid "Syls"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2608
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2632
 #, python-brace-format
 msgid "< 3 exs +({n})"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2610
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2634
 #, python-brace-format
 msgid "< 3 exs ({n})"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2612
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2636
 #, python-brace-format
 msgid "[X] {n} to sort"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2625
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2917
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2649
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2941
 msgid "Words to sort!"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2627
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2651
 #, python-brace-format
 msgid "{k} profiles to verify"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2629
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2653
 msgid "Sorted and verified!"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2765
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2789
 msgid "verified"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2766
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2790
 msgid "unsorted"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2772
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2796
 msgid ""
 "Refresh table, \n"
 "save settings"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2813
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2837
 msgid ""
 "Current profile \n"
 "(no check set)"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2820
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2844
 msgid "Go to the next syllable profile"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2842
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2866
 msgid "Go to the next check"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2922
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2946
 #, python-brace-format
 msgid "{count} groups to verify!"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2925
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2949
 #, python-brace-format
 msgid "{count} group pair(s) to compare (same or different?)"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2929
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2953
 msgid "Sorted, verified and distinguished!"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2947
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:2971
 #, python-brace-format
 msgid "You have more groups verified than there are, in {count} cells"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3075
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3104
 msgid "Analyze & Decide"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3077
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3106
 msgid "Collect Data"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3082
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3372
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3111
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3401
 msgid "Tasks"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3098
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3127
 msgid "Data Collection"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3099
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3128
 msgid "Analysis & Decisions"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3216
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3245
 #, python-brace-format
 msgid "Task {task} doesn’t seem to have a tooltip."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3262
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3291
 #, python-brace-format
 msgid "setting button relief to {relief}, with refresh={refresh}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3280
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3309
 #, python-brace-format
 msgid "Menus: {menu}; {chooser_menu} (chooser)"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3282
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3311
 #, python-brace-format
 msgid "Menus: {menu}; {task_menu} (task)"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3333
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3362
 msgid "Show Buttons"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3335
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3364
 msgid "Hide Buttons"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3337
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3366
 msgid "Smaller Fonts"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3339
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3368
 msgid "Larger Fonts"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3341
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3370
 msgid "Hide details"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3343
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3372
 msgid "Show details"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3356
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3385
 #: /home/kentr/bin/AZT/azt/tasks/chooser.py:247
 #, python-brace-format
 msgid "Unnamed {name} Task ({type})"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3361
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3390
 #, python-brace-format
 msgid "{name} Dictionary and Orthography Checker: {task}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3364
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3393
 #, python-brace-format
 msgid "Using theme ‘{theme}’ on {task}."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3373
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3402
 msgid "click on the task you want to do"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3400
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3429
 #, python-brace-format
 msgid "Didn’t find {attr} in {settings}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3444
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3473
 #, python-brace-format
 msgid "{type} StatusFrame created"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3475
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3504
 #, python-brace-format
 msgid "Evidently there isn’t a parser running ({error})"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3478
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3507
 msgid "Asking for parserasklevel..."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3483
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3512
 msgid "Select Parser Ask Level"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3484
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3513
 msgid "What level of parsing match do you want the parser to confirm with you?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3489
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3518
 msgid "Asking for parserautolevel..."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3494
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3523
 msgid "Select Parser Auto Level"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3495
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3524
 msgid "What level of parsing match do you want the parser to do automatically?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3540
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3569
 msgid "Getting that word ready..."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3544
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3573
 msgid "Preparing to ask for a sense..."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3553
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3589
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3582
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3618
 msgid "Select Lexical Item"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3554
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3583
 msgid "What sense do you want to work with?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3559
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3588
 msgid "Preparing to ask for a sense letter..."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3584
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3613
 msgid "No senses; sort something?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3586
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3615
 msgid "All words"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3590
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3619
 msgid "What letter does your sense start with?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3595
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3624
 msgid "this sets the check"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3596
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3625
 msgid "Getting the check name..."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3609
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3638
 msgid "Select Check"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3613
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3642
 msgid "Define a New Tone Frame"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3614
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3643
 #, python-brace-format
 msgid ""
 "You don’t seem to have any tone frames set up.\n"
@@ -5452,41 +5452,41 @@ msgid ""
 "When you are done making frames, click ‘Exit’ to continue."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3622
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3651
 #, python-brace-format
 msgid "Return to {name}, to fix settings"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3623
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3652
 #, python-brace-format
 msgid ""
 "I can’t find any checks for kwargs {kwargs}. Probably that means there is a "
 "problem with your  settings, or with your syllable profile analysis"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3648
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3677
 msgid "What check do you want to do?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3659
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3688
 msgid "New Frame"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3669
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3698
 #, python-brace-format
 msgid "Asking for a group (_getglyph kwargs: {kwargs})"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3688
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3717
 msgid "There don’t seem to be any glyphs to compare with!"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3708
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3737
 #, python-brace-format
 msgid "Asking for a group (_getgroup kwargs: {kwargs})"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3716
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3745
 #, python-brace-format
 msgid ""
 "You need to set \n"
@@ -5497,7 +5497,7 @@ msgid ""
 "Before choosing a sort group!"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3755
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3784
 #, python-brace-format
 msgid ""
 "It looks like you don’t have {profile} lexemes grouped in the ‘{check}’ "
@@ -5505,7 +5505,7 @@ msgid ""
 "({kwargs})."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3759
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3788
 #, python-brace-format
 msgid ""
 "It looks like you don’t have {ps}-{profile} lexemes grouped in the ‘{check}’ "
@@ -5513,193 +5513,193 @@ msgid ""
 "({kwargs})."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3788
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3817
 msgid "There don’t seem to be any groups to compare with!"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3825
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3854
 #, python-brace-format
 msgid "Which {type} do you want to work with?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3826
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3855
 #, python-brace-format
 msgid "Which {type} do you want to verify?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3827
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3856
 #, python-brace-format
 msgid "Which {type} do you want to join?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3828
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3857
 #, python-brace-format
 msgid "Which {type} do you want to name?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3829
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3858
 #, python-brace-format
 msgid "Which other {type} do you want to compare it with?"
 msgstr ""
 
 #. Translators: {title} is a window title such as "Select Vowel".
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3833
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3862
 #, python-brace-format
 msgid "{title} to Verify"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3834
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3863
 #, python-brace-format
 msgid "{title} to Join"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3835
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3864
 #, python-brace-format
 msgid "{title} to Name"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3836
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3865
 #, python-brace-format
 msgid "{title} to Compare"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3855
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3884
 #, python-brace-format
 msgid "Select {type} Glyph"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3872
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3901
 msgid "Select Vowel"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3876
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3905
 msgid "Select Consonant"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3880
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3909
 msgid "Select Consonant/Vowel"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3888
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3917
 msgid "Select Framed Tone Group"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3901
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3930
 #, python-brace-format
 msgid "Which {type}?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3902
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3909
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3931
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3938
 msgid "Select Group"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3929
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3958
 msgid "Shutting down runwindow"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3933
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4266
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3962
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4295
 #: /home/kentr/bin/AZT/azt/main.py:1446
 msgid "Final write to lift"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3936
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4269
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3965
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4298
 msgid "No final write to lift"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3943
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:3972
 msgid "Run Window"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4103
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4132
 msgid "Getting the next page ready…"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4260
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4289
 msgid "Shutting down Task"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4262
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4291
 #, python-brace-format
 msgid "Closing down {name} and storing changes"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4275
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4304
 msgid "Done with collaboration shutdown sync"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4278
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4307
 #, python-brace-format
 msgid "Done maybe committing/pushing to {repo}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4279
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4308
 msgid "Saving settings for next time"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4283
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4312
 msgid "Settings saved"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4284
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4313
 msgid "Killing window"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4286
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4315
 msgid "Window killed"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4288
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4317
 #, python-brace-format
 msgid "Thread for {thread} started"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4292
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4321
 #, python-brace-format
 msgid "Finishing thread for {thread}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4295
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4324
 #, python-brace-format
 msgid "Didn’t find thread for {thread}; can’t mark finished."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4298
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4327
 #, python-brace-format
 msgid "{count} threads running: {threads}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4303
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4332
 msgid "Finished with all threads running"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4305
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4334
 #, python-brace-format
 msgid "Initializing TaskDressing for {task}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4405
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4434
 #, python-brace-format
 msgid "ui.Image error: {error}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4500
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4529
 #, python-brace-format
 msgid "Version: {version}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4501
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4530
 #, python-brace-format
 msgid "updated to {date} ({date_rel})"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4502
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4531
 msgid "Your dictionary database is loading..."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4503
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4532
 #, python-brace-format
 msgid ""
 "{azt} is a computer program that accelerates community-based language "
@@ -5707,63 +5707,63 @@ msgid ""
 "consonants and tone. (more in help:about)"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4569
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4598
 msgid "Result Window"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4578
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4607
 msgid "Start New LIFT Database"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4611
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4640
 msgid "What is your language code?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4612
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4641
 msgid ""
 "Type the name of your language in the field, then find and select the full "
 "name below."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4616
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4645
 msgid "code: "
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4619
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4648
 msgid "Use this code"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4647
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4676
 msgid "I’m working on a dialect of this language"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4654
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4683
 msgid "give two to eight (2-8) characters to identify your dialect"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4664
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4693
 msgid "This language is spoken in multiple territories; where are you working?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4666
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4695
 msgid "Multiple/all territories"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4886
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4915
 #, python-brace-format
 msgid "There doesn’t seem to be an ethnologue code ({code})"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4894
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4923
 msgid "Setting up new LIFT file now."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4918
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4947
 #, python-brace-format
 msgid "Found {code} Repository! ({mediadir})"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4926
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4955
 #, python-brace-format
 msgid ""
 "The directory {newdirname} already exists, so I’m not going to copy your "
@@ -5772,23 +5772,23 @@ msgid ""
 "If so, click ‘{other}’ on the next screen."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4951
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4980
 #, python-brace-format
 msgid ""
 "I can’t find your home directory ({homedir}); please submit a bug report!"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4960
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4989
 #, python-brace-format
 msgid "Couldn’t find a repository at {mediadir}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4973
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5002
 #, python-brace-format
 msgid "looks like there was a problem finding your new file. ({newfile})"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4976
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5005
 #, python-brace-format
 msgid ""
 "It looks like the repository was cloned, but I can’t find just one lift "
@@ -5796,35 +5796,35 @@ msgid ""
 "Tell {azt} which file you want to Analyze on the next page."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:4993
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5022
 #, python-brace-format
 msgid "returned more or less than one lift file! ({list})"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5003
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5032
 msgid "Make a Demo LIFT Database"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5008
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5037
 #, python-brace-format
 msgid ""
 "Which language would you like to study, in this demonstration of what {azt} "
 "can do?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5038
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5067
 #, python-brace-format
 msgid "Setting up {lang} for use..."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5056
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5085
 #, python-brace-format
 msgid ""
 "File {newfile} already exists! \n"
 "Use it?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5073
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5102
 #, python-brace-format
 msgid ""
 "Your new LIFT file is at {newfile}.\n"
@@ -5833,261 +5833,261 @@ msgid ""
 "Then open {azt} and tell it where you put the LIFT file."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5081
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5110
 msgid "New LIFT file location"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5119
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5148
 #, python-brace-format
 msgid "Running setfilenameandcontinue with name={name} and restart={restart}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5144
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5173
 msgid "Select LIFT Database"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5146
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5175
 msgid "What do you want to work on?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5148
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5177
 msgid "Start work on a new language"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5149
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5178
 msgid "Get a project from your team (GitHub)"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5150
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5179
 msgid "Copy work from a USB drive"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5154
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5183
 msgid "Select another database on my computer"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5156
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5185
 msgid "Select a database on my computer"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5158
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5187
 #, python-brace-format
 msgid "Make a demo database to try out {azt}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5185
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5214
 msgid "Asking for interface language..."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5188
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5217
 #, python-brace-format
 msgid "asking with these options: {options}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5190
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5219
 msgid "Select Interface Language"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5191
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5220
 #, python-brace-format
 msgid "What language do you want {name} to address you in?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5234
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5263
 msgid "this sets the language name"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5238
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5267
 msgid "Enter Analysis Language Name"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5240
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5269
 #: /home/kentr/bin/AZT/azt/settings/__init__.py:1644
 #, python-brace-format
 msgid "Language with code [{code}]"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5241
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5270
 #, python-brace-format
 msgid "How do you want to display the name of {name}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5245
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5274
 #, python-brace-format
 msgid ", with ISO 639-3 code [{code}]"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5259
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5288
 msgid "this sets the language"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5261
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5271
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5290
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5300
 msgid "Select Analysis Language"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5263
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5292
 #, python-brace-format
 msgid "Error: please set Lift file first! ({file})"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5272
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5301
 msgid "What language do you want to analyze?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5287
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5316
 msgid "Select Gloss Language"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5288
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5317
 msgid "What Language do you want to use for glosses?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5303
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5332
 msgid "Select Second Gloss Language"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5304
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5333
 msgid "What other language do you want to use for glosses?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5309
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5338
 msgid "Asking for check cvt/type"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5321
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5350
 msgid "Select Check Type"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5322
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5351
 msgid "What part of the sound system do you want to work with?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5328
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5357
 msgid "Asking for ps..."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5336
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5365
 msgid "Select Lexical Category"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5337
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5366
 msgid "What lexical category do you want to work with (Part of speech)?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5342
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5371
 msgid "Asking for profile..."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5346
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5375
 msgid "No Grammatical Category? "
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5350
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5379
 #, python-brace-format
 msgid "Error: please set Grammatical category with profiles first! (not {ps})"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5364
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5393
 #, python-brace-format
 msgid "No profiles of {type} type found!"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5367
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5396
 msgid "Select Syllable Profile"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5368
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5397
 #, python-brace-format
 msgid "What ({ps}) syllable profile do you want to work with?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5410
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5439
 msgid "Asking for multicheckscope..."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5428
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5457
 msgid "Select Scope of Checks"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5429
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5458
 msgid "What kinds of checks to you want to run?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5451
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5480
 msgid "Asking for number of button columns..."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5453
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5482
 msgid "Select Button Columns"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5454
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5483
 msgid "How many columns do you want to use for the sort buttons?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5461
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5490
 msgid "Asking for words per page (syllable slice size)..."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5463
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5492
 msgid "Select Words Per Page"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5464
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5493
 msgid ""
 "How many words per page when sorting syllables? Fewer = each page appears "
 "faster, but more pages; more = fewer pages. Tune to this machine."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5473
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5502
 msgid "Select Maximum Number of Lexical Categories"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5474
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5503
 msgid "How many lexical categories to report (2 = Noun and Verb) ?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5480
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5509
 msgid "Select Maximum Number of Syllable Profiles"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5481
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5510
 msgid "How many syllable profiles to report?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5490
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5519
 msgid "Important Notice!"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5494
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5523
 msgid ""
 "You are changing segment interpretation settings in a way that could cause "
 "you problems: "
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5499
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5528
 #, python-brace-format
 msgid ""
 "\n"
 "=> You are no longer distinguishing {items}."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5503
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5532
 #, python-brace-format
 msgid ""
 "\n"
 "=> Your interpretation of {items} changed."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5505
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5534
 #, python-brace-format
 msgid ""
 "\n"
 "Here is the full info, in form setting: (from, to): {changed}."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5507
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5536
 msgid ""
 "\n"
 "\n"
@@ -6096,154 +6096,154 @@ msgid ""
 "have mixed unrelated groups."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5517
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5546
 #, python-brace-format
 msgid "{ps} Profiles to check: {profiles}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5522
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5551
 msgid "OK, go ahead"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5533
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5540
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5562
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5569
 #, python-brace-format
 msgid ""
 "Changed to value ({new}) doesn’t match current setting for ‘{setting}’: "
 "{current}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5557
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5586
 #, python-brace-format
 msgid "The following changed (from,to): {changed}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5587
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5616
 #, python-brace-format
 msgid "In your data, {item} includes {examples}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5612
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5641
 msgid "Set Parameters for Segment Interpretation"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5614
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5643
 #, python-brace-format
 msgid "Interpret {lang} Segments"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5621
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5650
 #, python-brace-format
 msgid ""
 "Here you can view and set parameters that change how {name} interprets "
 "{lang} segments (consonant and vowel glyphs/characters)"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5644
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5673
 #, python-brace-format
 msgid "Variable keys to check: {vars}"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5652
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5681
 msgid "Something happened! (language not keyed in segment dictionary)"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5665
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5694
 msgid "Distinguish glottal stops (ʔ) initially and medially?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5667
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5696
 msgid "Distinguish glottal stops word finally (ʔ#)?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5668
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5697
 msgid "Distinguish Nasals (N) initially and medially?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5669
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5698
 msgid "Distinguish Nasals word finally (N#)?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5670
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5699
 msgid "How to interpret Nasal-Consonant (NC) sequences?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5671
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5700
 msgid "Distinguish likely depressor consonants (D) initially and medially?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5673
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5702
 msgid "Distinguish likely depressor consonants word finally (D#)?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5675
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5704
 msgid "Distinguish Glides (G) initially and medially?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5676
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5705
 msgid "Distinguish Glides word finally (G#)?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5677
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5706
 msgid "How to interpret Consonant-Glide (CG) sequences?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5678
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5707
 msgid "Distinguish Non-Nasal/Glide Sonorants (S) initially and medially?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5680
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5709
 msgid "Distinguish Non-Nasal/Glide Sonorants word finally (S#)?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5682
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5711
 msgid "How to interpret Consonant-Sonorant (CS) sequences?"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5683
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5712
 msgid ""
 "How to interpret Vowel-Nasal (VN) sequences? (after NC interpretation above)"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5685
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5714
 msgid "How to interpret the *same* vowel letter twice in a row (VV)? "
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5730
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5759
 msgid "Use these settings"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5734
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5763
 msgid ""
 "If you make changes, this button==> \n"
 "will restart the program to reanalyze your data."
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5750
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5779
 msgid "this sets the number of examples per group to record"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5752
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5781
 msgid "1 - Bare minimum, just one per group"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5753
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5782
 msgid "5 - Some, but not all, of most groups"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5754
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5783
 msgid "100 - All examples in most databases"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5755
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5784
 msgid "1000 - All examples in VERY large databases"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5757
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5786
 msgid "Select Number of Examples per Group to Record"
 msgstr ""
 
-#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5759
+#: /home/kentr/bin/AZT/azt/frontend/ui_shell.py:5788
 #, python-brace-format
 msgid ""
 "The {name} tone report splits sorted data into draft underlying tone melody "

@@ -1023,7 +1023,18 @@ html.wv-measuring .wv-widget {
        to hear, and leaves scrolling as the last resort it is meant to be.
        The screen-relative term is the backstop, so a thousand-row list asks
        for a window and not a mile. */
-    --scrollcap: min(100%, calc(var(--screenh, 100vh) * 0.9));
+    /* NO `100%` TERM (2026-11-25). The backstop above never ran: in a
+       `max-height`, a percentage against an indefinite height makes the WHOLE
+       value `none`, `min()` and all — so a scroller in a content-sized row (the
+       status table's, beside the prose column) had no cap, grew to every row
+       it had (2275px of overflow, Kent's run), and the PAGE scrolled with the
+       table centred below Exit. tkinter was fine: it caps in Python. A
+       scroller in a DEFINITE row (a weighted track) needs no percentage here
+       anyway: as a grid item it stretches to that track and, with
+       `min-height: 0` and `overflow: auto`, scrolls inside it. So the cap is
+       now always a fraction of the WINDOW, the thing a scroller must not
+       outgrow; measuring keeps its screen-relative value below. */
+    --scrollcap: 80vh;
     --splashimgcap: 55vh;
 }
 html.wv-measuring {

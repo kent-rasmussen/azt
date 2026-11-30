@@ -226,11 +226,9 @@ class ExampleDict(dict):
                         if group in s.annotationvaluedictbyftypelang(ftype,
                                                 self.program.db.analang).values()
                     ]
-        elif self._pooled_senses(group,check,kwargs.get('profile')) is not None:
-            # pooled: the group's words across the pool, each by its own check
-            nodes=[s.ftypes[ftype] for s in
-                        self._pooled_senses(group,check,kwargs.get('profile'))
-                        if ftype in s.ftypes]
+        elif (pooled:=self._pooled_senses(group,check,kwargs.get('profile'))) is not None:
+            # pooled: the group's words across the pool, each by its own check (once, not twice)
+            nodes=[s.ftypes[ftype] for s in pooled if ftype in s.ftypes]
         else: # Other FormParent nodes (not pooled: _pooled_senses is None)
             nodes=[s.ftypes[ftype] for s in self.program.slices.inslice(
                                                         self.program.db.senses,

@@ -932,11 +932,16 @@ class Sort(Categories):
                 w.wait(_("Reloading status data"))
             else:
                 log.info("Found new repo; not showing wait")
+            t0=time.perf_counter()
             self.program.settings.reloadstatusdatabycvtpsprofile() # current slice only
+            t1=time.perf_counter()
             self.program.settings.reloadstatusdata_cleanup() # cull: cheap; keeps done<=groups, stores
             if w.iswaiting():
                 w.waitdone()
+            t2=time.perf_counter()
             self.updatesortingstatus(store=False) # current check LAST: fix shared _sensestosort
+            log.info("maybesort status rebuild: slice %.2fs, cleanup %.2fs, current check %.2fs",
+                     t1-t0,t2-t1,time.perf_counter()-t2)
             self.program.status_dirty=False
             self._last_built_slice=slice_now
         elif not self.itemstosort():
@@ -1585,7 +1590,8 @@ class Sort(Categories):
             tosort=self.program.alphabet.itemstosort()
         else:
             tosort=self.program.status.sensestosort()
-        tosort=self.first_sort+[i for i in tosort if i not in self.first_sort]
+        first={id(i) for i in self.first_sort} # a set: `not in list` was n² on a pooled page
+        tosort=self.first_sort+[i for i in tosort if id(i) not in first]
         if macrosort:
             return tosort
         # one per sameSort set: sorting it sorts the whole set (marksortgroup)
@@ -1808,6 +1814,8 @@ class Sort(Categories):
             img_mod=''
             instructions+=' '+_("(by {context})").format(context=context)
         log.info("Going to sort these items: {items}".format(items=self.first_sort))
+        if not macrosort:
+            self.log_pool("sort",self.first_sort)
         log.info("Into these groups: {groups}".format(groups=groups))
         if not self.first_sort or self.ui.exitFlag.istrue():
             return 1
@@ -2095,6 +2103,7 @@ class Sort(Categories):
                         self.program.examples.sensesinslicegroup(group,check)) or [])
             log.info("verify: sensesinslicegroup(%s,%s) → %d items in %.2fs",
                      check, group, len(items or []), time.perf_counter()-_t0)
+            self.log_pool("verify '{}'".format(group),items,check)
             # Present the list in a sensible order, not a random pile of words.
             # Alphabetical by the word form; for word-final tests, alphabetical
             # from the END of the word (reverse the key) so like endings group.

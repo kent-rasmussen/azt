@@ -73,17 +73,39 @@ class Categories:
         if not loc:
             return []
         from backend.core import pools
-        return pools.members(self.program.status,self.cvt,loc,ps=self.pool_ps())
+        bysense=getattr(self.program.slices,'_profilesbysense',None)
+        if bysense is None: #no slice data: only what status has seen
+            return pools.members(self.program.status,self.cvt,loc,ps=self.pool_ps())
+        return pools.members_from_profiles(bysense,loc,ps=self.pool_ps())
     def pool_senses_in_group(self,group,check=None,profile=None):
         """Senses in `group` across the pool, each by its own check, within its own slice; None when
         not pooled (callers then use their slice as before)."""
         members=self.pool_members(check,profile)
         if not members:
             return None
+        # Each member's OWN slice, not inslice(getsensesingroup(...)): that scanned the whole lexicon
+        # once per member, per group, on every recount (updatecounts after each click) — seconds per
+        # word on a pool of 20+ profiles (Kent 2026-11-30: "presentation of the next item seems slow").
         out=[]
         for ps,p,c in members:
-            out+=self.program.slices.inslice(self.getsensesingroup(c,group),ps=ps,profile=p)
+            out+=[s for s in self.program.slices.senses(ps=ps,profile=p)
+                  if self.getitemgroup(s,c)==str(group)]
         return out
+    def log_pool(self,what,senses,check=None,profile=None):
+        """Log which profiles a pooled page's words come from ('CVC 30, CVCV 6')."""
+        loc=self.pooled_location(check,profile)
+        if not loc:
+            return
+        ftype=self.program.params.ftype()
+        counts={}
+        for s in senses or ():
+            p=s.cvprofilevalue(ftype) or '?'
+            counts[p]=counts.get(p,0)+1
+        log.info("Pooled %s %s: %d word(s) from %s; pool %s",loc,what,
+                 sum(counts.values()),
+                 ', '.join('{} {}'.format(p,n) for p,n in
+                            sorted(counts.items(),key=lambda x:-x[1])) or 'none',
+                 self.pool_members(check,profile))
     def reconcile_pool(self,check=None,profile=None):
         """Once per member, before a pool is worked (pools.plan_pooling; Kent 2026-11-25): integer
         groups that collide across members are renamed apart, in LIFT (each word's own annotation and
@@ -327,6 +349,11 @@ class Categories:
             self._removeitemfromgroup(other,**{**kwargs,'write':False})
         return self._removeitemfromgroup(item,**kwargs)
     def _removeitemfromgroup(self,item,**kwargs):
+        # An explicit None means "the current one" (resort passes check=None and
+        # profile=None off a group button): drop them, or .get(key, default)
+        # returns the None — "Unsort item … from None=ei", then a cache key with
+        # None in it (TypeError in alphabet.verificationcode).
+        kwargs={k:v for k,v in kwargs.items() if v is not None}
         #leave these in kwargs for use below:
         check=kwargs.get('check',self.program.params.check())
         group=kwargs.get('group',self.program.status.group())
@@ -340,7 +367,10 @@ class Categories:
         sorting=kwargs.get('sorting',True) #Default to verify button
         log.info(_("Removing sense {id} from subcheck {group}").format(id=item.id,group=group))
         #This should only *mod* if already there
-        self.setitemgroup(item,check,'',**kwargs)
+        # check and group go positionally; passing them in kwargs too raised
+        # "got multiple values for argument 'group'" (resort, 2026-11-25)
+        self.setitemgroup(item,check,'',**{k:v for k,v in kwargs.items()
+                                            if k not in ('check','group')})
         tgroups=self.getitemgroup(item,check)
         log.info("Checking that removal worked")
         if tgroups in [[],'',[''],None]:

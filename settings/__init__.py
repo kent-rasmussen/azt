@@ -1129,7 +1129,11 @@ class Settings(SettingsUI):
         kwargs['store']=False #do below
         for kwargs['check'] in checks:
             self.program.status.build(**kwargs)
-            self.updatesortingstatus(**kwargs)
+            # _unpooled: this slice's own node per check. Pooled, each check here
+            # rebuilt its WHOLE pool (~90 profiles, every noun) — 6 s after a join
+            # (Kent 2026-11-30). The current pool is walked once, by maybesort's
+            # updatesortingstatus call after this loop.
+            self.updatesortingstatus(**kwargs,_unpooled=True)
         if kwargs.get('reporttime'):
             logfinished(start_time)
     def reloadstatusdatabycvtps(self,**kwargs):
@@ -1380,6 +1384,7 @@ class Settings(SettingsUI):
         sorted and unsorted senses, as well as sorted (but not verified) groups.
         So don't iterate over it. Instead, use checkforsensestosort to just
         confirm tosort status"""
+        unpooled=kwargs.pop('_unpooled',False)
         cvt=kwargs.get('cvt',self.program.params.cvt())
         ps=kwargs.get('ps',self.program.slices.ps())
         profile=kwargs.get('profile',self.program.slices.profile())
@@ -1401,15 +1406,29 @@ class Settings(SettingsUI):
         # node gets its own groups (pools.py reads them together).
         task=self.program.status.task()
         members=(task.pool_members(check,profile)
-                    if cvt in ('C','V') and hasattr(task,'pool_members') else [])
+                    if not unpooled and cvt in ('C','V') and hasattr(task,'pool_members')
+                    else [])
         if members:
+            # Collected, then set once: categorizebygrouping's per-word
+            # marksensetosort did a list lookup AND a (pool) status-node lookup
+            # for every word of the pool.
+            todo,done=[],[]
             for m_ps,m_profile,m_check in members:
-                self._groups=[]
+                groups=set()
                 for sense in self.program.slices.senses(ps=m_ps,profile=m_profile):
-                    self.categorizebygrouping(fn,sense,**{**kwargs,'check':m_check})
-                self.program.status.groups(list(set(self._groups)),**{**kwargs,
+                    v=fn(task,sense,m_check)
+                    if v in ['','None',None]:
+                        todo.append(sense)
+                    else:
+                        done.append(sense.id) # ids, as marksensesorted is given
+                        if v!='ALLOK':
+                            groups.add(v)
+                self.program.status.groups(list(groups),**{**kwargs,
                                 'ps':m_ps,'profile':m_profile,'check':m_check,
                                 '_member':True})
+            if not kwargs.get('cvt'): #default, not on iteration (as categorizebygrouping)
+                self.program.status.renewsensestosort(todo,done)
+                self.program.status.tosort(bool(todo))
             if store:
                 self.storesettingsfile(setting='status')
             return
@@ -1417,6 +1436,8 @@ class Settings(SettingsUI):
             self.categorizebygrouping(fn,sense,**kwargs)
         sorted=set(self._groups)
         log.debug(f"sorted (check={check}, NA_in_groups={self._groups.count('NA')}): {sorted}")
+        if unpooled:
+            kwargs['_member']=True # this slice's own node, never the pool's
         self.program.status.groups(list(sorted),**kwargs)
         log.debug(f"status.groups: {self.program.status.groups(**kwargs)}")
         if store:

@@ -723,7 +723,20 @@ class _GroupButtonFrame(object):
         """Something was dropped on this group's button: join its group into
         this one. Dropping A onto B keeps B (Kent 2026-08-24): a deliberate drop
         is the user's intent, which the segmental tiebreak only guesses at.
-        Syllable PROFILES still get `choose_join_direction` (join_groups)."""
+        Syllable PROFILES still get `choose_join_direction` (join_groups).
+
+        DRAG-TO-SORT (Kent 2026-11-30): the word (or, macrosorting, the group)
+        presented to sort dropped here chooses this group — exactly a click
+        (selectnsortnext). The presented item closes AFTER the drop returns, as
+        the source's dnd_end still runs on it."""
+        if getattr(source,'drag_to_sort',False):
+            if not self._word_waiting():
+                log.info("drag-sort onto %s with no word waiting; ignored",self.group)
+                return
+            log.info("Drag-sort: presented item onto %s",self.group)
+            self.select()
+            self.after(10,self.sortnext)
+            return
         other=getattr(source,'joingroup',None)
         if not other or other==self.group:
             return #dropped on itself, or on something that isn't a group
@@ -966,14 +979,15 @@ class SortGroupButtonFrame(ui.Frame,_GroupButtonFrame):
             return
         if self._sense is None:
             return
-        log.info("Unsort item %s from %s=%s",self._sense.id,self.check,
-                 self.group)
+        # the sort page's buttons carry no check of their own: the current one
+        check=self.check or self.program.params.check()
+        log.info("Unsort item %s from %s=%s",self._sense.id,check,self.group)
         self.task.removeitemfromgroup(self._sense,group=self.group,
-                                      check=self.check,
+                                      check=check,
                                       profile=self.kwargs.get('profile'),
                                       sorting=True)
         sense=self._sense
-        self.program.examples.clear_cache(group=self.group,check=self.check)
+        self.program.examples.clear_cache(group=self.group,check=check)
         self.updatecount()
         if self._n.get()<1:
             bf=getattr(self,'buttonframe',None)

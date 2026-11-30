@@ -448,6 +448,7 @@ class SortPresenter(PresenterBase):
                 l['image'] = scaled
                 l['compound'] = 'left'
         l.wrap()
+        self._drag_to_sort([sortitem, l])
         # `|>` / `[|>]` beside the word being sorted (Kent 2026-11-05). A
         # verify page's play-all ends here: its page is gone.
         self._stop_playall()
@@ -506,6 +507,23 @@ class SortPresenter(PresenterBase):
             log.info("sort-page class-escape menu skipped: %s", e)
         return sortitem
 
+    @staticmethod
+    def _drag_to_sort(widgets):
+        """Make the presented item draggable onto a group button: the drop
+        chooses that group, as a click on it does (Kent 2026-11-30;
+        _GroupButtonFrame.join_dropped). A source only, never a drop target;
+        `dragthreshold` keeps its clicks and right-click menu."""
+        for w in widgets:
+            try:
+                w.draggable=True
+                w.droppable=False
+                w.dragthreshold=8
+                w.drag_to_sort=True
+                w.draggable_bindings()
+                w.dnd_bindings()
+            except Exception as e:
+                log.info("drag-to-sort not on %s: %s",type(w).__name__,e)
+
     def build_present_group(self, runwindow_frame, buttonframe, sort_obj,
                            item, kwargs):
         """Build the sort item display for a group. Returns frame or None."""
@@ -522,36 +540,13 @@ class SortPresenter(PresenterBase):
         if tosort_frame.hasexample:
             self._hold_place(runwindow_frame, sortitem)
             buttonframe.sortitem = sortitem
+            self._drag_to_sort([sortitem]
+                               + SortGroupButtonFrame.join_parts(sortitem))
             return sortitem
         else:
             tosort_frame.destroy()
             return None
 
-    def _pool_toggle(self, f, task):
-        """Sort-page switch: sort by GROUPS OF PROFILES (one location across
-        profiles — the default) or one profile at a time (Kent 2026-11-25). Says
-        in words which it is doing, and what the pool is; the switch ends this
-        page and the sort goes on in the other mode."""
-        program = task.program
-        if program.sorting_pooled:
-            loc = task.pooled_location()
-            now = _("Sorting groups of profiles: {location}").format(
-                                location=loc or _("(none for this check)"))
-            switch = _("Sort one profile at a time")
-        else:
-            now = _("Sorting one profile: {profile}").format(
-                                profile=program.slices.profile())
-            switch = _("Sort groups of profiles")
-        ui.Label(f, text=now, row=4, column=0, sticky='nw')
-        def toggle():
-            program.settings.sortpooled = not program.sorting_pooled
-            program.settings.storesettingsfile()
-            program.status_dirty = True #the to-sort lists change with the mode
-            if program.sorting_pooled:
-                task.reconcile_pool()
-            if not task._restart_from_sort_page():
-                log.info("pool toggle: no sort page to end; takes effect next sort")
-        ui.Button(f, text=switch, cmd=toggle, row=5, column=0, sticky='nw', padx=4)
     def build_sort_layout(self, runwindow, img_mod, page_icon,
                          instructions, sort_obj, groups, macrosort):
         """Build the main sort window layout. Returns (groupsFrame, buttonframe)."""
@@ -569,8 +564,6 @@ class SortPresenter(PresenterBase):
         f.columnconfigure(1, weight=1)
         ui.Label(groupsFrame, text=instructions, font='instructions',
                 anchor='c', sticky='sew')
-        if not macrosort and getattr(sort_obj,'cvt',None) in ('C','V'):
-            self._pool_toggle(f, sort_obj)
         # BEFORE the group buttons, which register with it as they are built
         # (group_play_buttons).
         self._start_sort_playall(runwindow, groupsFrame, sort_obj)

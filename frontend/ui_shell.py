@@ -1772,6 +1772,30 @@ class StatusFrame(ui.Frame):
                             tt=_("change the number of columns used for "
                                  "sort buttons"),
                             value_fn=self.buttoncolumnsvalue)})
+    def sortpooledvalue(self):
+        return (_("groups of profiles") if self.program.sorting_pooled
+                else _("one profile at a time"))
+    def sortpooledoptions(self):
+        return [{'code':'pooled','name':_("groups of profiles")},
+                {'code':'single','name':_("one profile at a time")}]
+    def updatesortpooled(self):
+        if 'sortpooled' not in self.labels:
+            return
+        self.labels['sortpooled']['text'].set(self.sortpooledvalue())
+    def sortpooledline(self):
+        """Segmental sorting by groups of profiles (default) or one profile at a
+        time (Kent 2026-11-25); the board highlights what "Sort!" will sort."""
+        self.newrow()
+        # Translators: {mode} is "groups of profiles" or "one profile at a time".
+        self.prose_sentence('sortpooled', _("Sorting {mode}"), {
+            'mode': dict(key='sortpooled',
+                         var=self.program.settings.get_ui_var(
+                             'sortpooled_label',self.sortpooledvalue()),
+                         options_fn=self.sortpooledoptions,
+                         setter=self.program.settings.setsortpooled,
+                         tt=_("sort a check across every profile where it is "
+                              "the same, or in one profile at a time"),
+                         value_fn=self.sortpooledvalue)})
     def updatemaxslice(self):
         if 'maxslice' not in self.labels:
             return
@@ -2746,7 +2770,14 @@ class StatusFrame(ui.Frame):
         if self.cvt != 'T': #don't resort tone frames
             self.checks.sort(key= lambda x:(len(x),x),reverse=True) #longest first
         # log.info("allchecks sorted: {}".format(allchecks))
-        profiles.sort(key=lambda x:(x.count(self.cvt),len(x)))
+        # MOST WORDS FIRST (Kent 2026-11-25: "keep populous groups together"),
+        # replacing number-of-C/V-then-length; ties by length, then A–Z.
+        def nwords(p):
+            try:
+                return int(self.program.slices.get((p,ps),0) or 0)
+            except (TypeError,ValueError):
+                return 0
+        profiles.sort(key=lambda x:(-nwords(x),len(x),x))
         self.profiles=['colheader']+profiles+['next']
         ungroups=0
         unsorted_icon='[X]'
@@ -3007,6 +3038,10 @@ class StatusFrame(ui.Frame):
                 #                             WordCollection))
                 # ):
             self.makesliceattrs()
+            # above "Looking at…", which it changes the meaning of (Kent 2026-11-25)
+            if (getattr(self.program.task,'show_buttoncolumnsline')
+                    and self.program.params.cvt() in ('C','V')):
+                self.sortpooledline()
             if getattr(self.program.task,'multislice_max'):
             # if isinstance(self.task,Multislice): #any cvt
                 self.maxes()
@@ -3054,6 +3089,7 @@ class StatusFrame(ui.Frame):
         self.updatecvcheck()
         self.updatecvgroup()
         self.updatebuttoncolumns()
+        self.updatesortpooled()
         self.updatemaxslice()
         self.updatemaxprofiles()
         self.updatemaxpss()

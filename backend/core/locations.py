@@ -55,7 +55,10 @@ def locations(profile):
         seen[seg] += 1
         if i == 0:
             loc = '#' + seg
-        elif i == last:
+        elif i == last and not (seg == 'V' and seen['V'] == 1):
+            # word-final: C#/V# — except a word's ONLY vowel, which keeps the
+            # simple name from the start: CV's V1 is V1#C, with CVC's and
+            # CVCV's V1 (Kent 2026-11-25); CVCV's final V2 stays V#
             loc = seg + '#'
         else:
             other = 'V' if seg == 'C' else 'C'
