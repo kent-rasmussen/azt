@@ -76,6 +76,12 @@ def _pair_in(pair, node):
 
 def is_distinguished(pair, nodes):
     judges = [n for n in nodes if all(g in _groups(n) for g in pair)]
+    if not judges:
+        # No profile has both groups: only the POOL can tell them apart, and its
+        # "different" goes to every member (distinguish). Without this the pair
+        # could never count, and the join page asked it forever (Kent 2026-11-30,
+        # '1' vs 'ʲu').
+        judges = [n for n in nodes if any(g in _groups(n) for g in pair)]
     return bool(judges) and all(_pair_in(pair, n) for n in judges)
 
 

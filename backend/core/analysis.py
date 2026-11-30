@@ -1949,7 +1949,14 @@ class StatusDict(dict):
                         if type(node) is list:
                             if not node:
                                 del self[t][ps][profile][check]
-                        elif 'groups' in node and node['groups'] == []:
+                        elif ('groups' in node and node['groups'] == []
+                                # an empty node that REMEMBERS something stays:
+                                # deleting it forgot 'presorted', so a pool (whose
+                                # members often have no groups yet) presorted again
+                                # on every Sort!, and lost its once-only 'pooled'
+                                # mark (Kent 2026-11-30)
+                                and not node.get('presorted')
+                                and not node.get('pooled')):
                             del self[t][ps][profile][check]
                         elif 'done' in node and 'groups' in node:
                             node['done']=sorted(set(node['done']

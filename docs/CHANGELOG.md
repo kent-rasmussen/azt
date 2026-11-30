@@ -38,6 +38,13 @@ Awaiting verification:
   rebuild rebuilt the whole pool once for every check of the profile (6 s,
   silent); it now rebuilds the profile's own checks, then walks the current
   pool once. The log now gives the rebuild's time.
+- **Sorting pooled: presorting happens once, not on every "Sort!".** The
+  status cleanup deleted profiles with no groups yet, and with them the record
+  that they had been presorted (and pooled); a pool almost always has such
+  members. They are now kept.
+- **Sorting pooled: the join page moves on after "different".** Two groups
+  that no profile in the pool has both of (e.g. '1' and 'ʲu') could never count
+  as told apart, so the same pair came back after every answer.
 - **Drag to sort.** On the sort page, the word being sorted can be dragged
   onto a group to put it there, as clicking the group does; on the macrosort
   page, likewise the group being sorted onto a letter. Clicking still works.

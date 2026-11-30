@@ -45,6 +45,16 @@ def test_a_pair_is_distinguished_only_where_every_member_with_both_agrees():
     assert P.distinguished([a, c]) == {('p', 't'), ('k', 'p')}
 
 
+def test_groups_no_profile_shares_are_distinguished_by_the_pool():
+    a = node(['1'])
+    c = node(['ʲu'])
+    assert not P.is_distinguished(('1', 'ʲu'), [a, c])
+    P.distinguish(('1', 'ʲu'), [a, c])
+    assert P.is_distinguished(('1', 'ʲu'), [a, c])
+    assert P.pending_distinctions([node(['1'], done=['1'], dist={('1', 'ʲu')}),
+                                   node(['ʲu'], done=['ʲu'], dist={('1', 'ʲu')})]) == set()
+
+
 def test_pending_distinctions_over_the_pool():
     a = node(['p', 't'], done=['p', 't'], dist={('p', 't')})
     c = node(['k'], done=['k'])
