@@ -1665,6 +1665,13 @@ class StatusFrame(ui.Frame):
             return
         self.labels['cvcheck']['text'].set(self.cvcheckvalue())
     def cvcheckvalue(self):
+        # Pooled: the location's name (Sort.check_label), like the sort pages.
+        label=getattr(getattr(self.program,'task',None),'check_label',None)
+        if label and self.program.params.cvt() in ('C','V'):
+            try:
+                return label(self.program.params.check())[0]
+            except Exception as e:
+                log.info("status check label fell back: %s",e)
         return self.checkname(self.program.params.check())
     def checkname(self,c):
         # cvcheckname names a TONE check by its type ('T'), not its frame;

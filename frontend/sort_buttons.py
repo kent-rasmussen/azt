@@ -623,9 +623,16 @@ class SortButtonFrame(ui.ScrollingFrame):
             self.buttoncolumns=1
             self._columns_from_setting=False
         else:
+            # Pooled: the location's name (Sort.check_label), not the page
+            # profile's check — the final-consonant wait said 'First/only
+            # Consonant' (Kent 2026-12-01).
+            try:
+                by=self.task.check_label(self.check)[0]
+            except Exception:
+                by=self.program.params.cvcheckname()
             msg=[_("Sorting words"),
                 _("On the next screen, you will sort words into groups "
-                "by {cvt}").format(cvt=self.program.params.cvcheckname())]
+                "by {cvt}").format(cvt=by)]
             self.buttoncolumns=self.task.buttoncolumns
             self._columns_from_setting=True
         # REGISTERED ONCE THE COLUMN COUNT IS SETTLED, so a refresh arriving

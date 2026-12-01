@@ -130,6 +130,12 @@ class Senses(object):
                 "\nCome back when you have time; restart where you left "
                 "off by pressing ‘{button}’").format(profile=self.profile,
                                     check=self.check,button=buttontxt)
+        elif getattr(self,'pooled_location',lambda:None)():
+            # pooled: a location across profiles; the page profile isn't the work
+            text=_("Hey, you’re not done sorting by {check}!"
+                "\nCome back when you have time; restart where you left "
+                "off by pressing ‘{button}’").format(check=self.check_label()[1],
+                                                button=buttontxt)
         else:
             text=_("Hey, you’re not done with {ps} {profile} words by {check}!"
                 "\nCome back when you have time; restart where you left "

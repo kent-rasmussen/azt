@@ -1217,7 +1217,12 @@ class Sort(Categories):
             fn=self.nprofile
         else:
             fn=None
-        done=_("All ‘{profile}’ groups in the ‘{check}’ "
+        if self.pooled_location():
+            # pooled: one location across many profiles, so no profile to name
+            done=_("All ‘{check}’ groups are verified and distinct!").format(
+                                        check=self.check_label()[1])
+        else:
+            done=_("All ‘{profile}’ groups in the ‘{check}’ "
                 "{typename} are verified and distinct!").format(profile=self.profile,
                 check=self.check, typename=self.checktypename)
                 #only on first two ifs:
@@ -1421,8 +1426,11 @@ class Sort(Categories):
         paged on VC read "by First/only Consonant … Other C1" while sorting final
         consonants (Kent 2026-12-01)."""
         check=check or self.program.params.check()
+        return self.location_label_for(self.pooled_location(check),check)
+    def location_label_for(self,loc,check):
+        """check_label's naming, for any (location, check): an edge location by its
+        name, anything else by the check's own name and code."""
         params=self.program.params
-        loc=self.pooled_location(check)
         # NO '#' IN THE UI (Kent 2026-12-01: linguists' notation, not users'). This
         # names the LOCATION — a noun phrase, the segment with its place as adjective
         # ('final consonant') — not the WORD ('consonant final', the syllable pages'
@@ -2257,8 +2265,14 @@ class Sort(Categories):
                 title.append(_("letter group"))
             else:
                 title.append(_("letter ‘{group}’").format(group=group))
-            checks={self.program.alphabet.parse_verificationcode(i)['check']
-                    for i in items}
+            # Where each was sorted, as the user reads it: pooled, the item's
+            # LOCATION name ('final consonant'), not its check code (C1, C6…).
+            checks=set()
+            for i in items:
+                p=self.program.alphabet.parse_verificationcode(i)
+                loc=(locations.check_location(p['profile'],p['check'])
+                        if self.program.alphabet.pool_key(i) else None)
+                checks.add(self.location_label_for(loc,p['check'])[1])
             oktext=_("These all should use the same letter")
             if not group.isdigit():
                 oktext+=_(" (currently ‘{group}’)").format(group=group)
@@ -2841,7 +2855,7 @@ class Sort(Categories):
         else:
             img_mod=''
             title_mod="Sort"
-            title_mod_2=f" ('{check}')"
+            title_mod_2=f" ('{self.check_label(check)[1]}')" # pooled: the location's name
         buttonclass = self.sort_ui.group_button_class(macrosort)
         title=_("Review {title} Groups{mod}").format(title=title_mod,mod=title_mod_2)
         self.progress, response_button_frame, pair_frame = \
