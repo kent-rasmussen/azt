@@ -897,6 +897,16 @@ class Sort(Categories):
                          "is already scheduled; not warning")
             else:
                 log.info("the runwindow didn't finish; Not done with maybesort")
+                # Redraw the board HERE, where it becomes visible again — not per click
+                # (the run window covers it then, and a redraw is distracting). Only if
+                # this run changed something. Without it, pooled sorting left new rows
+                # (other profiles' words) off the table until the task was reopened
+                # (Kent 2026-12-01, #V → VC row missing).
+                if True in self.did.values():
+                    try:
+                        self.status.maybeboard()
+                    except Exception as e:
+                        log.info("board redraw on walk-away skipped: %s", e)
                 self.notdonewarning() #warn if runwindow exited, but not task
             return return_value #pass along
         if firstrun:
@@ -1309,6 +1319,54 @@ class Sort(Categories):
                                              self.location_ftype(frame), frame))
         return self.sort_ui.build_present_sense(
             self.ui.runwindow.frame, self.buttonframe, text, sense)
+    def pooled_edge(self,profile=None):
+        """(primitive, value) for the word EDGE the pooled location implies, else None.
+        Every location names its edge (Kent 2026-12-01): one ending in '#' (C#, V#) is
+        the final edge (primitive 'C#'); every other location counts from the word's
+        start, so it is the initial edge ('#C'): C1#V and V2#V are #V, V1#C is #C.
+        value is 'C' or 'V', from `profile` (default: the page's)."""
+        loc=self.pooled_location()
+        if not loc:
+            return None
+        profile=profile or self.program.slices.profile()
+        params=self.program.params
+        if str(loc).endswith('#'):
+            return 'C#',params.word_final(profile)
+        return '#C',params.word_initial(profile)
+    def not_profile_label(self):
+        """Text for the 'leave this profile' item. Sorting pooled it names the EDGE
+        ('Not #V' on a C1#V page; 'Not V#' on a V# page), since a pool spans many
+        profiles; one profile at a time it names the profile ('Not CVC').
+        Kent 2026-12-01: edge only, no second 'Not {profile}' item."""
+        edge=self.pooled_edge()
+        if edge:
+            check,value=edge
+            what=('#'+value) if check=='#C' else (value+'#')
+        else:
+            what=self.program.slices.profile()
+        return _("Not {profile}").format(profile=what)
+    def _flip_edge(self,sense,ftype,old):
+        """Pooled 'Not #V' etc.: the word is NOT what its old profile implied at that
+        edge, so move its edge primitive to the other value with the syllable prep's
+        own move (SyllableSliceDict._move_misfit — the verify page's left click on
+        #C/C#): the code is dropped, so the word comes back UNVERIFIED on that prep
+        page. Single-sense _move_misfit: unverify_profile already loops the sameSort
+        set. Skipped if the word already holds the other value."""
+        edge=self.pooled_edge(old)
+        if not edge:
+            return
+        check,implied=edge
+        want=self.program.params.other_label(check,implied)
+        params=self.program.params
+        sl=getattr(self.program,'syllable_slices',None)
+        if (sl is None or sl.ps!=params.SYLLABLE_PREP_PS or sl.ftype!=ftype):
+            sl=SyllableSliceDict(self.program,params.SYLLABLE_PREP_PS,ftype)
+        sl.build() # slice indices for the move's placement
+        if sl._group_of(sense,check)==want:
+            return
+        moved=sl._move_misfit(sense,check)
+        log.info("Not-edge: %s %s=%s → %s (from profile %s)",
+                 sense.id, check, implied, moved, old)
     def unverify_profile(self,sense,advance=True):
         """For `sense` and every sense in its sameSort set (samesort.py)."""
         for s in samesort.members(self.program,sense):
@@ -1349,6 +1407,11 @@ class Sort(Categories):
                 self.program.profiles.trust_primitives_from_profile(sense,ftype,old)
             except Exception as e:
                 log.info("unverify_profile primitive harvest skipped: %s", e)
+            # AFTER the harvest, so the edge annotation exists to be flipped.
+            try:
+                self._flip_edge(sense,ftype,old)
+            except Exception as e:
+                log.info("unverify_profile edge flip skipped: %s", e)
         sense.cvprofilevalue(ftype, False)                       # clear confirmed data
         sense.annotationvaluebyftypelang(ftype, self.analang, ftype, '') # clear group
         # Drop the word from the two in-memory places it lives, so it is not
@@ -1360,7 +1423,11 @@ class Sort(Categories):
         #   2) the LIVE to-sort list the current sort() loop reads each iteration
         #      (status._sensestosort via itemstosort).
         try:
-            ps=self.program.slices.ps(); profile=self.program.slices.profile()
+            # The word's OWN slice (ps, confirmed profile), not the page's: sorting pooled,
+            # the page's slice is just one member of the pool (Kent 2026-12-01: 'ewe',
+            # "not CVC", kept coming back — it was never in CVC, so the drop missed).
+            ps=sense.psvalue() or self.program.slices.ps()
+            profile=old or self.program.slices.profile()
             # Drop from BOTH profile structures so they stay consistent: the sort
             # loop reads slices._profilesbysense, while verified_groups_by_ps_profile
             # (the 'done' derivation) reads db.sensesbyps_profile. Leaving the word in
@@ -2450,8 +2517,7 @@ class Sort(Categories):
         elif profile:
             # Segmental/tone: leave the CV profile entirely (the sort page's
             # 'Not {profile}' button, sort_buttons.getanotherskip).
-            menu_items.append((_("Not {profile}").format(profile=profile),
-                                notprofile))
+            menu_items.append((self.not_profile_label(), notprofile))
         b, bf = self.sort_ui.build_verify_button(
             parent, text, sense, label, notok, row, column, ipady,
             menu_items=menu_items, sameset=self.samesort_page(display),

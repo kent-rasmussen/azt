@@ -502,7 +502,7 @@ class SortPresenter(PresenterBase):
                     if getattr(buttonframe, 'sortitem', None):
                         buttonframe.sortitem.destroy()
                 self.attach_context_menu(l, [
-                    (_("Not {profile}").format(profile=profile), notprofile)])
+                    (buttonframe.task.not_profile_label(), notprofile)])
         except Exception as e:
             log.info("sort-page class-escape menu skipped: %s", e)
         return sortitem

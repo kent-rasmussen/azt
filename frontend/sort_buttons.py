@@ -243,8 +243,7 @@ class SortButtonFrame(ui.ScrollingFrame):
         if (self.program.slices.profile() and self.cvt!='σ'
                 and not self.macrosort):
             bfnp=ui.Frame(parent, border=True, row=parent.nrows(), sticky='w')
-            ui.Button(bfnp, text=_("Not {profile}").format(
-                            profile=self.program.slices.profile()),
+            ui.Button(bfnp, text=self.task.not_profile_label(),
                         cmd=notprofile, anchor='w', relief='flat',
                         font='instructions', column=0, row=0, sticky='ew')
         # SORT ONLY — stashed, not removed, for macrosort (Kent 2026-07-27).
