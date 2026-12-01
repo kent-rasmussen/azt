@@ -2309,7 +2309,12 @@ class StatusFrame(ui.Frame):
         cell.inactive_command=cell['command'] #store for deactivate
         cell.rest_background=cell['activebackground'] #hover's Leave restores this
         cell.configure(background=cell['activebackground'])
-        cell.configure(command=donothing)
+        # The click STAYS. It was swapped for donothing, on the idea that
+        # choosing the current cell again changes nothing — but the board can
+        # be behind the real selection (a reverify from a letter page moves it),
+        # and then the cell the user can see as current was the one they
+        # couldn't choose; pool cells, highlighted too, were dead the same way
+        # (Kent 2026-11-30). Re-setting the same profile/check is harmless.
         cell.is_active_cell=True
         self._active_cell=cell
     def deactivate_cell(self,cell):

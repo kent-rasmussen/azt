@@ -28,11 +28,16 @@ Confirmed by Kent (2026-11-30):
   argument 'group'" (the group was passed both by position and by keyword).
 
 Awaiting verification:
+- "Reverify group" from a letter page moves the selection to that group's profile and check; the
+  main window's prose and progress board now show the move (they kept the old cell, so Sort!
+  seemed to ignore it). And the highlighted cell, and the rest of its pool, can be clicked again:
+  their click had been switched off, so choosing the cell the board showed as current did nothing.
 - Joining two letters (drag on the letter page) failed with "not enough values to unpack": the
   conflict check walked the characters of the letter's NAME instead of its members.
 - Letter (macrosort) pages, pooled: the profile shown beside a word is now that word's own profile
   (it named another pool member's: flowɪr under CCVCCCVC). A letter's right cycle button steps
-  through its POOLS, one per pool group, not through each profile of one pool.
+  through its POOLS, one per pool group, not through each profile of one pool. The letter VERIFY
+  page likewise lists each pool group once ('ɪr' showed 'curse' eight times).
 - "Nothing but Quit" after the join page: removing a pooled group from a letter (same-slice
   conflict) no longer fails on the unit's second item; errors in background (after()) threads now
   go to the log instead of the terminal only.

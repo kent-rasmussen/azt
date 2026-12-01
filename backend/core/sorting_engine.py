@@ -1932,6 +1932,16 @@ class Sort(Categories):
             self.program.params.check(check)
         self.program.status.group(group)
         check=self.program.params.check()
+        # SHOW THE MOVE. Reverifying from a letter page sets ps/profile/check to
+        # the group's, but the main window's prose and board kept the old ones,
+        # so Sort! seemed to ignore the cell they showed (Kent 2026-11-30: board
+        # on CVC V1, Sort! went to CVCCVC V2).
+        status=getattr(getattr(self.program,'mainwindow',None),'status',None)
+        for fn in ('update_all_labels','sync_active_cell'):
+            try:
+                getattr(status,fn)()
+            except Exception as e:
+                log.info("status frame not refreshed after reverify (%s: %r)",fn,e)
         log.info("Reverifying group at user request (menu): "
                 "{check}-{group} (ps={ps}, profile={profile})".format(
                     check=check,group=group,ps=self.program.slices.ps(),
@@ -2049,7 +2059,17 @@ class Sort(Categories):
             img_mod='glyphs'
             groups=list(self.program.alphabet.glyphstoverify()) #needed for progress
             self.group=group=self.program.alphabet.glyph()
-            self.currentsortitems=items=self.program.alphabet.glyph_members()[group]
+            # ONE ROW PER POOL GROUP. Pooled, a letter holds a group once per pool
+            # member (profile), each showing the same pool's words, so 'ɪr' listed
+            # 'curse' eight times (Kent 2026-11-30). A row's "different" takes its
+            # whole unit out (remove_item_from_glyph).
+            seen,items=set(),[]
+            for i in sorted(self.program.alphabet.glyph_members()[group]):
+                unit=tuple(self.program.alphabet.unit_items(i))
+                if unit not in seen:
+                    seen.add(unit)
+                    items.append(i)
+            self.currentsortitems=items
             if group.isdigit():
                 title.append(_("letter group"))
             else:
