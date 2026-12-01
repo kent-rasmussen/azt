@@ -304,7 +304,15 @@ class Segments(Senses):
         profile=kwargs.get('profile',self.program.slices.profile())
         groups=self.program.status.groups(wsorted=True,**kwargs)
         groups=self.program.status.groups(cvt=cvt)
-        msg=_("Presorting ({check}={groups})").format(check=self.program.params.check(),groups=groups)
+        # Pooled, the location's name, not the page profile's check (Kent 2026-12-01:
+        # the wait before a final-consonant page said 'C1').
+        _label=getattr(self,'check_label',None)
+        try:
+            _code=_label(self.program.params.check())[1] if _label else None
+        except Exception:
+            _code=None
+        msg=_("Presorting ({check}={groups})").format(
+                check=_code or self.program.params.check(),groups=groups)
         log.info(msg)
         w=self.ui.getrunwindow(msg=msg)
         self.program.status.renewsensestosort([],[]) #will repopulate

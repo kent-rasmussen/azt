@@ -1423,16 +1423,18 @@ class Sort(Categories):
         check=check or self.program.params.check()
         params=self.program.params
         loc=self.pooled_location(check)
-        # NO '#' IN THE UI (Kent 2026-12-01: linguists' notation, not users'): an
-        # edge location reads with the names the syllable pages already use
-        # ('consonant final'); anything else keeps the check's own name and code.
-        if loc in ('#C','#V'):
-            name=params.profile_class_initial_name(loc[1])
-        elif loc in ('C#','V#'):
-            name=params.profile_class_final_name(loc[0])
-        else:
-            return params.cvcheckname(check),check
-        return name,name
+        # NO '#' IN THE UI (Kent 2026-12-01: linguists' notation, not users'). This
+        # names the LOCATION — a noun phrase, the segment with its place as adjective
+        # ('final consonant') — not the WORD ('consonant final', the syllable pages'
+        # description of a word, which the right-click item uses). Separate msgids so
+        # translators can make them differ. Other locations keep the check's own name.
+        # TRANSLATORS: the place in a word being sorted (segment noun + adjective),
+        # e.g. "Other final consonant"; NOT "consonant final" (a kind of word).
+        names={'#C':_("initial consonant"),'C#':_("final consonant"),
+               '#V':_("initial vowel"),'V#':_("final vowel")}
+        if loc in names:
+            return names[loc],names[loc]
+        return params.cvcheckname(check),check
     def not_profile_label(self):
         """Text for the 'leave this profile' item. Sorting pooled it names the EDGE
         ('Not #V' on a C1#V page; 'Not V#' on a V# page), since a pool spans many
@@ -2275,10 +2277,18 @@ class Sort(Categories):
             # sorting (cvt 'S') show only the prose name, and these labels don't
             # take the "sound" grammar that the C/V/T segment labels do.
             is_syl=(self.program.params.cvt()=='σ')
+            # What the user READS for the check: pooled, the location's name (Kent
+            # 2026-12-01), else the check code; `check` itself stays the code.
+            shown=check
+            if not is_syl and self.program.params.cvt()!='T':
+                try:
+                    checkname,shown=self.check_label(check)
+                except Exception as e:
+                    log.info("verify check label fell back: %s",e)
             if is_syl:
                 item_name=self.program.params.cvtname() #e.g. "Syllable Profile"
             else:
-                item_name=_("{check} Group").format(check=check)
+                item_name=_("{check} Group").format(check=shown)
             groups=self.groups(toverify=True) #needed for progress
             self.group=group=self.program.status.group()
             if (group=='NA'
@@ -2325,7 +2335,7 @@ class Sort(Categories):
                 #These words seem to NOT have '{checkname}'.
                 instructions=_("Read this list aloud, and click on any that "
                             "DOES have ‘{checkname}’.").format(checkname=checkname)
-                title.append(_("for ‘{check}’ (NOT {checkname})").format(check=check.replace('=','≠'),
+                title.append(_("for ‘{check}’ (NOT {checkname})").format(check=shown.replace('=','≠'),
                                                             checkname=checkname))
             elif is_syl:
                 # Name the specific group being verified, e.g. "consonant
@@ -2335,12 +2345,18 @@ class Sort(Categories):
                 instructions=_("Read this list aloud. Click on any that are "
                             "NOT {desc}.").format(desc=desc)
                 title.append(_("{desc}").format(desc=desc))
-            else:
-                oktext=_('These all have the same {checkname} ({check})'
-                            ).format(checkname=checkname,check=check)
+            elif shown==checkname: # pooled location: its name IS what's shown
+                oktext=_('These all have the same {checkname}'
+                            ).format(checkname=checkname)
                 instructions=_("Read this list aloud. Click on any with a "
                             "different {checkname} sound.").format(checkname=checkname)
-                title.append(_("for ‘{check}’ ({checkname})").format(check=check, checkname=checkname))
+                title.append(_("for ‘{check}’").format(check=shown))
+            else:
+                oktext=_('These all have the same {checkname} ({check})'
+                            ).format(checkname=checkname,check=shown)
+                instructions=_("Read this list aloud. Click on any with a "
+                            "different {checkname} sound.").format(checkname=checkname)
+                title.append(_("for ‘{check}’ ({checkname})").format(check=shown, checkname=checkname))
             if group in self.program.status.verified():
                 log.info(_("‘{group}’ already verified, continuing.").format(group=group))
                 return 1
