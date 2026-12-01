@@ -310,6 +310,13 @@ class GlyphTranscribeHelper:
     def submitform(self):
         newvalue = self.transcriber.formfield.get()
         self.polygraphwarn(newvalue)
+        # Readable NOW, not only after a restart: the forms are updated to this
+        # name in the same session, and a reading pattern that doesn't know it
+        # dropped what it couldn't classify ('cæʷrea' → 'cærea', Kent 2026-12-01).
+        try:
+            self.program.profiles.addtoCVrxs(newvalue, self.cvt)
+        except Exception as e:
+            log.error("Couldn't add %r to the %s patterns: %s", newvalue, self.cvt, e)
         self.task.rename_macrogroup(self.group, newvalue)
         self.program.alphabet.glyph(newvalue)
         self.refresh_status_buttons(self.group, newvalue)

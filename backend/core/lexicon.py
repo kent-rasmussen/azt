@@ -474,12 +474,9 @@ class Segments(Senses):
         Iterate across a few or many senses.
         Iterate also across ftypes, to catch them all...
         that would likely need more smarts for affix and root distinction."""
-        def maybe_add_polygraph(pg):
-            sc=self.program.params.cvt()
-            scvalue=self.program.profiles.polygraphs[self.analang][sc][value]
-            if not scvalue:
-                scvalue=True
-                self.program.profiles.setupCVrxs() #costly; only when needed!
+        # (maybe_add_polygraph, removed 2026-12-01: it read a setting into a local
+        # and saved nothing. A named letter now reaches the patterns when it is
+        # named — ProfileAnalyzer.addtoCVrxs, from GlyphTranscribeHelper.submitform.)
         def do_not_do_these(value,check=None):
             # Only SEGMENTAL checks update the form: those are the ones with a
             # position regex in rxdict.rx (V1, C1, …). The syllable-prep primitives
@@ -568,8 +565,6 @@ class Segments(Senses):
                 #This should update formstosearch (prev→new; `f` was undefined):
                 if formvalue != prev:
                     self.program.profiles.addtoformstosearch(sense,prev,formvalue)
-                if len(value)>1:
-                    maybe_add_polygraph(value)
         else: #update to all annotations
             for check,value in annodict.items():
                 if do_not_do_these(value,check):
@@ -671,6 +666,17 @@ class Segments(Senses):
         refuses — never a corrupt commit). Returns (newform, dropped, inserted) or
         None. Logs DIAG-formconform. See rebuild_updateformstoannotations item."""
         segs=self.rxdict.segmentsofform(form)
+        # NEVER DROP WHAT WE CAN'T CLASSIFY. Dropping is for segments of a KNOWN class
+        # the profile has no slot for (a silent 'e', a doubled C). A character no
+        # class matches may be part of a verified value the update just wrote — 'ʷ'
+        # of a newly named 'æʷ' (Kent 2026-12-01: 'cæʷrea' committed as 'cærea').
+        # Refuse; the caller leaves the form unchanged and logs it.
+        unknown=[t for t,c in segs if c=='?']
+        if unknown:
+            log.error("DIAG-formconform UNKNOWN %r: %s match no C/V letter; not "
+                      "dropping them (refusing). Is a named letter missing from the "
+                      "digraph settings?", form, unknown)
+            return None
         seg_profile=''.join(c for _,c in segs)
         if seg_profile!=self.rxdict.profileofform(form,ps):
             # greedy tokenizer diverged from the oracle; the final re-check still

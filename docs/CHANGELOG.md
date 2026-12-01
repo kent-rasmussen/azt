@@ -31,8 +31,13 @@ Confirmed by Kent (2026-12-01):
 Awaiting verification:
 - Pooled sorting, 'Not …' on a word: it was 'Not {page profile}' and removed the word from the
   PAGE's profile, so a word from another profile in the pool ('ewe') kept coming back. It now
-  removes the word from its own profile, and names the word EDGE the pool implies ('Not #V' on a
-  C1#V page, 'Not V#' on a V# page; 'Not CVC' when sorting one profile at a time). The edge value
+  removes the word from its own profile, and names the EDGE the word really has ('consonant
+  initial' on a page sorting the first consonant of vowel-initial words, 'consonant final' on a
+  final-vowel page; 'Not CVC' when sorting one profile at a time).
+- Sorting pooled, the page names the location it sorts ('by consonant final', 'Other consonant
+  final'), not the page profile's check ('First/only Consonant', 'Other C1' on a final-consonant
+  page). When a pooled location is finished, the next is chosen word-initial first, then
+  word-final, then the insides from the front. The edge value
   is flipped (back to unverified on the syllable-prep page) and the profile cleared.
 - The status table redraws when you leave a sort page with work done; pooled sorting left new rows
   (other profiles' words) off it until the task was reopened.
@@ -44,6 +49,12 @@ Awaiting verification:
 - A word's segmental verification no longer survives a profile change, except where it stays in
   the same location pool: 'Not …' clears it, and on load the old profile's codes are dropped after
   carrying what applies. A word that returns to a profile is heard again.
+- A newly named letter (e.g. 'æʷ') is readable at once, not only after a restart: updating forms
+  in the same session dropped what it couldn't read ('cowrea' → 'cærea', losing 'ʷ'). And the
+  form update never drops a character it can't classify any more; it leaves the form unchanged
+  and logs "DIAG-formconform UNKNOWN".
+- Letters holding only one group are marked verified all at once, instead of one per ~7s restart
+  with a blank page between (22 letters took ~2.5 minutes).
 
 # Version 1.15.61 (2026-11-30)
 

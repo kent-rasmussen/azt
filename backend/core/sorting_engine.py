@@ -28,6 +28,7 @@ from backend.core.lexicon import Tone
 from backend.core.categories import Categories
 from backend.core.analysis import SyllableSliceDict
 from backend.core import samesort
+from backend.core import locations
 
 
 class SyllablePrep(object):
@@ -580,6 +581,55 @@ class Sort(Categories):
         #if neither, this should call nprofile
         self._safe_quit_runwindow()
         self.runcheck()
+    @staticmethod
+    def location_rank(loc,check):
+        """Work order for pooled locations (Kent 2026-12-01): the word's START edge
+        (#C, #V) first, then its END edge (C#, V#), then the insides — counting from
+        the front (C1#V before C2#V…). Checks with no location ('=' checks) last."""
+        if not loc:
+            return (3,check or '')
+        digits=''.join(ch for ch in str(check) if ch.isdigit()) or '0'
+        if str(loc).startswith('#'):
+            return (0,0,loc)
+        if str(loc).endswith('#'):
+            return (1,0,loc)
+        return (2,int(digits),loc)
+    def next_pool_target(self):
+        """(profile, check) for the next unfinished location when sorting pooled, in
+        location_rank order; the page profile is the member with the most words.
+        None when not pooled or nothing is left (caller falls back to ncheck/nprofile,
+        which walk profile by profile and land on members of finished pools)."""
+        if not self.pooled_location():
+            return None
+        status=self.program.status
+        slices=self.program.slices
+        ps=slices.ps()
+        best={} # loc -> (rank, -words, profile, check)
+        for p in slices.profiles(ps):
+            try:
+                todo=status.checks(todo=True,profile=p)
+            except Exception as e:
+                log.info("next pool: checks for %s skipped: %s",p,e)
+                continue
+            for c in todo:
+                loc=locations.check_location(p,c)
+                words=int(slices.get((p,ps),0) or 0)
+                key=loc or (p,c) # location-less checks stay per profile
+                cand=(self.location_rank(loc,c),-words,p,c)
+                if key not in best or cand<best[key]:
+                    best[key]=cand
+        if not best:
+            return None
+        _rank,_w,p,c=min(best.values())
+        log.info("Next pooled location: %s (page %s %s); %d unfinished location(s)",
+                 locations.check_location(p,c) or c,p,c,len(best))
+        return p,c
+    def npool(self,target):
+        p,c=target
+        self.program.settings.setprofile(p)
+        self.program.settings.setcheck(c)
+        self._safe_quit_runwindow()
+        self.runcheck()
     def nprofile(self):
         r=self.program.status.nextprofile(tosort=True)
         if r:
@@ -1023,7 +1073,8 @@ class Sort(Categories):
                     self.did['macrosorttoglyphs']=True
                 return
             log.info("Maybe Verifyglyphs")
-            glyphstoverify=self.program.alphabet.glyphstoverify()
+            glyphstoverify=self._autoverify_single_unit_glyphs(
+                                    self.program.alphabet.glyphstoverify())
             if glyphstoverify:
                 log.info("Going to verify these glyphs now: {glyphs}".format(glyphs=glyphstoverify))
                 if self.program.alphabet.glyph() not in glyphstoverify:
@@ -1107,6 +1158,29 @@ class Sort(Categories):
                 on_done=after_annotations)
             return # forms_done advances; do NOT also advance in parallel
         self._advance_after_slice()
+    def _autoverify_single_unit_glyphs(self,glyphs):
+        """Letters holding ONE group (one unit, pooled) have nothing to compare, so
+        verify() auto-verifies them ('only has 1 example') — but one per maybesort
+        lap, each lap a full restart + macrosort refresh (~7s of blank page; 22
+        letters ≈ 2.5 min, Kent 2026-12-01 "NBQ loop?"). Do them all here, at once,
+        under the same rule (not while reverifying). Returns what's left to verify."""
+        if not glyphs or getattr(self,'reverifying',False):
+            return glyphs
+        a=self.program.alphabet
+        members=a.glyph_members()
+        done=[]
+        for g in sorted(glyphs):
+            units={tuple(a.unit_items(i)) for i in members.get(g,())}
+            if len(units)==1:
+                a.mark_glyph_done(g,cvt=self.cvt)
+                done.append(g)
+        if not done:
+            return glyphs
+        a.save_settings()
+        self.maybewrite()
+        log.info(_("Letters with only one group, marked verified together: {glyphs}"
+                   ).format(glyphs=', '.join(done)))
+        return a.glyphstoverify()
     def _advance_after_slice(self):
         """Everything for this profile/check is sorted, verified and joined: say so
         and move to the next work. Factored out of maybesort's tail so the glyph
@@ -1125,7 +1199,15 @@ class Sort(Categories):
         ptoverify=self.program.status.profiles(toverify=True)
         # log.info("ctosort: {},ctoverify: {},ptosort: {},ptoverify: {}"
         #         "".format(ctosort,ctoverify,ptosort,ptoverify))
-        if ctosort or ctoverify:
+        try:
+            pool_target=self.next_pool_target()
+        except Exception as e:
+            log.error("next pooled location failed (%s); walking profiles instead",e)
+            pool_target=None
+        if pool_target:
+            next=_("location")
+            fn=lambda: self.npool(pool_target)
+        elif ctosort or ctoverify:
             next=_("check")
             fn=self.ncheck
         elif (ptosort or ptoverify) and True not in self.did.values():
@@ -1333,18 +1415,41 @@ class Sort(Categories):
         if str(loc).endswith('#'):
             return 'C#',params.word_final(profile)
         return '#C',params.word_initial(profile)
+    def check_label(self,check=None):
+        """(name, code) for the page's check as the user should read it. Sorting
+        pooled, that is the LOCATION, not the page profile's check name: a C# pool
+        paged on VC read "by First/only Consonant … Other C1" while sorting final
+        consonants (Kent 2026-12-01)."""
+        check=check or self.program.params.check()
+        params=self.program.params
+        loc=self.pooled_location(check)
+        # NO '#' IN THE UI (Kent 2026-12-01: linguists' notation, not users'): an
+        # edge location reads with the names the syllable pages already use
+        # ('consonant final'); anything else keeps the check's own name and code.
+        if loc in ('#C','#V'):
+            name=params.profile_class_initial_name(loc[1])
+        elif loc in ('C#','V#'):
+            name=params.profile_class_final_name(loc[0])
+        else:
+            return params.cvcheckname(check),check
+        return name,name
     def not_profile_label(self):
         """Text for the 'leave this profile' item. Sorting pooled it names the EDGE
         ('Not #V' on a C1#V page; 'Not V#' on a V# page), since a pool spans many
         profiles; one profile at a time it names the profile ('Not CVC').
-        Kent 2026-12-01: edge only, no second 'Not {profile}' item."""
+        Kent 2026-12-01: edge only, no second 'Not {profile}' item; and no '#' in
+        the UI — 'Not vowel initial', as the syllable pages name it."""
         edge=self.pooled_edge()
         if edge:
+            # Name what the word IS, not what it isn't (Kent 2026-12-01): on a
+            # vowel-initial pool the item reads 'consonant initial' — the value the
+            # move gives it, as the syllable pages name their groups.
             check,value=edge
-            what=('#'+value) if check=='#C' else (value+'#')
-        else:
-            what=self.program.slices.profile()
-        return _("Not {profile}").format(profile=what)
+            params=self.program.params
+            other=params.other_label(check,value)
+            return (params.profile_class_initial_name(other) if check=='#C'
+                    else params.profile_class_final_name(other))
+        return _("Not {profile}").format(profile=self.program.slices.profile())
     def _flip_edge(self,sense,ftype,old):
         """Pooled 'Not #V' etc.: the word is NOT what its old profile implied at that
         edge, so move its edge primitive to the other value with the syllable prep's
@@ -1873,8 +1978,8 @@ class Sort(Categories):
             context=_("tone melody")
             descripttext=_("in ‘{check}’ frame").format(check=self.check)
         else:
-            context=self.program.params.cvcheckname(self.check)
-            descripttext=_("by {check}").format(check=self.check)
+            context,_code=self.check_label(self.check)
+            descripttext=_("by {check}").format(check=_code)
         instructions=_("...belongs in which group?")
         if macrosort:
             current_list_fn=self.program.alphabet.itemstosort

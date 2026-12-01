@@ -176,10 +176,17 @@ class SortButtonFrame(ui.ScrollingFrame):
                         relief='flat',
                         font='instructions',
                         column=0, row=0, sticky='ew')
+        # Pooled, name the LOCATION (Sort.check_label), not the page profile's check.
+        label=getattr(self.task,'check_label',None)
+        try:
+            name,code=(label(self.check) if label and self.cvt!='T'
+                       else (self.program.params.cvcheckname(self.check),self.check))
+        except Exception as e:
+            log.info("check label fell back: %s",e)
+            name,code=self.program.params.cvcheckname(self.check),self.check
         if self.cvt=='T':
             firstOK=_("This word fits in this frame")
         else:
-            name=self.program.params.cvcheckname(self.check)
             firstOK=_("This word has {name}").format(name=name)
         # A whole string for the letters page: "Other {check}" + _("Letter")
         # built a phrase from two translations. On a tone sort {check} is the
@@ -187,7 +194,7 @@ class SortButtonFrame(ui.ScrollingFrame):
         if self.macrosort:
             newgroup=_("Other letter")
         else:
-            newgroup=_("Other {check}").format(check=self.check)
+            newgroup=_("Other {check}").format(check=code)
         skiptext=_("Skip this item")
         if '=' in self.check and not self.macrosort:
             skiptext+=f" ({self.check.replace('=','≠')})"

@@ -266,17 +266,21 @@ class ProfileAnalyzer:
             log.info("no glyph_capitals setting (%s); deriving capitals", e)
             return {}
 
-    def addtoCVrxs(self, s):
+    def addtoCVrxs(self, s, cvt=None):
         """Add a new grapheme while running, so we don't have to restart
-        between C/V changes."""
+        between C/V changes. In place: the rxdict object everyone holds
+        (Segments.rxdict) is the one updated. Called when a letter is named
+        (GlyphTranscribeHelper.submitform; Kent 2026-12-01: 'æʷ' was named and
+        the same session's form update couldn't read it, so 'ʷ' was dropped)."""
         if not hasattr(self, 'analang'):
             self.analang = self.program.db.analang
-        cvt = self.program.params.cvt()
+        cvt = cvt or self.program.params.cvt()
         analang = self.program.db.analang
-        if cvt in ['C', 'V'] and s not in self.s[analang][cvt]:
-            self.s[analang][cvt] += [s]
+        if cvt in ['C', 'V'] and s and s not in self.s[analang][cvt]:
+            self.s[analang][cvt] += [s]  # in place: rxdict.sdict is this dict
             self.rxdict.makeglyphregex(cvt)
             self.rxdict._capitals_rx = None  # rebuilt with the new glyph's capitals
+            log.info("Added %r to the %s inventory and rebuilt its patterns", s, cvt)
 
     # ------------------------------------------------------------------
     # Profile extraction
