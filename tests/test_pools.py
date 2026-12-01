@@ -130,3 +130,13 @@ def test_once_marked_nothing_is_renamed_again():
     new = node(['1', 'p'])                                         # a member joining later
     renames, unverify, mark = P.plan_pooling([('CV', cv), ('CVC', cvc), ('CVCVC', new)])
     assert renames == {'CVCVC': {'1': '2'}} and mark == ['CVCVC']
+
+
+def test_joining_an_established_pool_unverifies_only_the_newcomer():
+    """Kent 2026-12-01: forming a pool hears every shared group again; a member joining
+    later loses only its own copy's verification, so the others survive its leaving."""
+    cv = node(['p', 'b'], done=['p', 'b'], pooled=True)
+    cvc = node(['p'], done=['p'], pooled=True)
+    new = node(['p'], done=['p'])
+    _r, unverify, mark = P.plan_pooling([('CV', cv), ('CVC', cvc), ('CVCVC', new)])
+    assert unverify == {'p': ['CVCVC']} and mark == ['CVCVC']

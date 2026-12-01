@@ -745,7 +745,15 @@ class Alphabet():
         # (the rescan-instead-of-grouping item); nothing in the loop body
         # changes glyph_members, so hoisting it is behaviour-preserving.
         glyphed={i for j in self.glyph_members().values() for i in j}
+        # Items with NO EXAMPLE word (present_group couldn't show them) stay out for
+        # the session: the reset above wiped mark_item_macrosorted's set, so such an
+        # item came straight back and macrosort looped on it, ~37s a lap (Kent
+        # 2026-12-01, Noun_CVC_lc_C1=C2_p). Status says the group exists; the words
+        # don't — logged once in mark_item_no_example.
+        noex=getattr(self,'_items_no_example',set())
         for item in self.items_present_in_cvt(cvt):
+            if item in noex:
+                continue
             if item in glyphed:
                 self._itemsmacrosorted.add(item)
             else:
@@ -755,6 +763,16 @@ class Alphabet():
         self._itemsmacrosorted.add(item)
         if item in self._itemstomacrosort:
             self._itemstomacrosort.remove(item)
+    def mark_item_no_example(self,item):
+        """`item`'s group has no word to show: keep it out of macrosort for this
+        session (renew_items_tomacrosort skips it)."""
+        if not hasattr(self,'_items_no_example'):
+            self._items_no_example=set()
+        if item not in self._items_no_example:
+            log.error("Macrosort item %s has no example word (status lists the group, "
+                      "but no sense is found); skipping it for this session.", item)
+        self._items_no_example.add(item)
+        self.mark_item_macrosorted(item)
     def mark_item_tomacrosort(self,item,**kwargs):
         self._itemstomacrosort.add(item)
         if item in self._itemsmacrosorted:

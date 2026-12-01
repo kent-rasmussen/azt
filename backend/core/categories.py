@@ -142,8 +142,10 @@ class Categories:
         for m in mark:
             nodes[m][pools.MARK]=True
         if renames or unverify:
-            log.info("Pooling %s: renamed %s; unverified (to hear pooled) %s",
-                     self.pooled_location(check,profile),renames,unverify)
+            log.info("Pooling %s (%s; new members %s): renamed %s; unverified (to hear "
+                     "pooled) %s", self.pooled_location(check,profile),
+                     'joining' if len(mark)<len(members) else 'forming',
+                     mark,renames,unverify)
             self.maybewrite()
         if mark:
             st.store()

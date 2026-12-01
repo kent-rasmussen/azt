@@ -19,6 +19,32 @@
 - ?check on bug with getprofile in reports bringing up taskchooser; fixed in other tasks, but not reports?
 - make showoriginalorthographyinreports a UI switch
 
+# Version 1.15.62 (2026-12-01)
+
+Confirmed by Kent (2026-12-01):
+
+- **Big verify pages show up after their first screenful** (24 words) instead of after the whole
+  list; the rest load in batches of 25 while you work, and OK appears once every word is there (a
+  line says so meanwhile). A 389-word CVC profile group took ~90s behind the wait. Known: the page
+  flashes as each batch arrives.
+
+Awaiting verification:
+- Pooled sorting, 'Not …' on a word: it was 'Not {page profile}' and removed the word from the
+  PAGE's profile, so a word from another profile in the pool ('ewe') kept coming back. It now
+  removes the word from its own profile, and names the word EDGE the pool implies ('Not #V' on a
+  C1#V page, 'Not V#' on a V# page; 'Not CVC' when sorting one profile at a time). The edge value
+  is flipped (back to unverified on the syllable-prep page) and the profile cleared.
+- The status table redraws when you leave a sort page with work done; pooled sorting left new rows
+  (other profiles' words) off it until the task was reopened.
+- The letter step looped on a group it had no word to show for: the sort slices are now kept in
+  step with the profile index status is built from, and such an item is skipped (with an ERROR
+  line saying where its words are) instead of re-offered every ~37s.
+- A profile joining an existing pool unverifies only its own words' copy of each shared group, not
+  the whole pool's (forming a pool still has every shared group heard again).
+- A word's segmental verification no longer survives a profile change, except where it stays in
+  the same location pool: 'Not …' clears it, and on load the old profile's codes are dropped after
+  carrying what applies. A word that returns to a profile is heard again.
+
 # Version 1.15.61 (2026-11-30)
 
 Confirmed by Kent (2026-11-30):

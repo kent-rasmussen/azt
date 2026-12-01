@@ -270,11 +270,18 @@ def plan_pooling(member_nodes):
                 nxt += 1
             else:
                 taken.add(int(g))
+    # FORMING a pool (no member marked yet): a named group in 2+ members was verified
+    # apart, and a letter's meaning needn't carry across profiles, so it is unverified in
+    # every member that has it — heard once, pooled. JOINING an established pool: only
+    # the NEWCOMER's copy is unverified (its words lose their codes); the pool group then
+    # reads unverified until heard (done = verified in every member that has it), and if
+    # the newcomers leave again, the rest is still verified. Kent 2026-12-01.
     unverify = {}
     for g in groups([n for _m, n in member_nodes]):
         if g.isdigit() or g == 'NA':
             continue
         have = [m for m, n in member_nodes if g in _groups(n)]
-        if len(have) > 1 and any(g in _groups(n) for _m, n in fresh):
-            unverify[g] = have
+        new = [m for m, n in fresh if g in _groups(n)]
+        if len(have) > 1 and new:
+            unverify[g] = have if not marked else new
     return renames, unverify, [m for m, _n in fresh]

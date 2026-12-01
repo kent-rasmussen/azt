@@ -1071,7 +1071,42 @@ class SortPresenter(PresenterBase):
                     verifycanary.destroy()
                 self.attach_group_rename([titlelabel, i, okbutton], runwindow,
                             sort_obj, group, on_renamed=_renamed)
+                _r=time.perf_counter()
+                buttonframe.resume_configure() # one reflow now the list is whole
+                self._reflow_t+=time.perf_counter()-_r
+                # cached images ≈ live scaled pixmaps we're holding (a
+                # client-side proxy for X pixmap pressure; cf. xrestop "Pixmaps").
+                try:
+                    ncached=len(self.theme.image_cache)
+                except Exception:
+                    ncached=-1
+                _total=time.perf_counter()-_t0
+                log.info("verify build: %d items in %.1fs, RSS %.0f→%.0f MB "
+                         "(%d cols, %d cached imgs)", ntotal,
+                         _total, _rss0, _rss_mb(), bc, ncached)
+                # DIAG (1.3.14): full decomposition. per-item work = verifybutton_fn
+                # (backend status/annotation lookups + widget build); drive = the
+                # streaming pump — gap is after()+event-loop paint, the suspected
+                # XWayland per-item cost. residual is whatever none of these caught.
+                _dw_work=getattr(runwindow,'_dw_work_t',0.0)
+                _dw_prog=getattr(runwindow,'_dw_prog_t',0.0)
+                _dw_gap=getattr(runwindow,'_dw_gap_t',0.0)
+                _dw_ticks=getattr(runwindow,'_dw_ticks',0)
+                _backend=self._vb_t-self._wid_t-self._img_t
+                _resid=(_total-self._vb_t-self._reflow_t-_dw_prog-_dw_gap)
+                log.info("  per-item work %.1fs [verifybutton; image %.1fs "
+                         "(built=%d compiled=%d[%.1fs pixmap] scaled=%d), widgets "
+                         "%.1fs, backend %.1fs] | drive: genwork %.1fs, progressbar "
+                         "%.1fs, eventloop/paint %.1fs over %d ticks | reflow %.1fs "
+                         "| residual %.1fs", self._vb_t, self._img_t, self._n_built,
+                         self._n_compiled, self._compile_t, self._n_scaled,
+                         self._wid_t, _backend, _dw_work, _dw_prog, _dw_gap,
+                         _dw_ticks, self._reflow_t, _resid)
+            def _wrap_rows():
                 # WRAP THE ROWS TO THE PAGE, before the reflow that sizes it.
+                # Called once, after the first screenful (Kent 2026-12-01: the
+                # rest streams in after the reveal); the helper watches the
+                # target count, so later rows are wrapped as they arrive.
                 # These rows carried NO wraplength at all, so each was as wide as
                 # its string — a form plus two glosses ran ~1350px, off the right
                 # edge, taking its profile tag with it, and with no horizontal
@@ -1158,69 +1193,75 @@ class SortPresenter(PresenterBase):
                     runwindow.after_idle(_diag_widths)
                 except Exception:
                     pass
-                _r=time.perf_counter()
-                buttonframe.resume_configure() # one reflow now the list is whole
-                self._reflow_t+=time.perf_counter()-_r
-                # cached images ≈ live scaled pixmaps we're holding (a
-                # client-side proxy for X pixmap pressure; cf. xrestop "Pixmaps").
-                try:
-                    ncached=len(self.theme.image_cache)
-                except Exception:
-                    ncached=-1
-                _total=time.perf_counter()-_t0
-                log.info("verify build: %d items in %.1fs, RSS %.0f→%.0f MB "
-                         "(%d cols, %d cached imgs)", ntotal,
-                         _total, _rss0, _rss_mb(), bc, ncached)
-                # DIAG (1.3.14): full decomposition. per-item work = verifybutton_fn
-                # (backend status/annotation lookups + widget build); drive = the
-                # streaming pump — gap is after()+event-loop paint, the suspected
-                # XWayland per-item cost. residual is whatever none of these caught.
-                _dw_work=getattr(runwindow,'_dw_work_t',0.0)
-                _dw_prog=getattr(runwindow,'_dw_prog_t',0.0)
-                _dw_gap=getattr(runwindow,'_dw_gap_t',0.0)
-                _dw_ticks=getattr(runwindow,'_dw_ticks',0)
-                _backend=self._vb_t-self._wid_t-self._img_t
-                _resid=(_total-self._vb_t-self._reflow_t-_dw_prog-_dw_gap)
-                log.info("  per-item work %.1fs [verifybutton; image %.1fs "
-                         "(built=%d compiled=%d[%.1fs pixmap] scaled=%d), widgets "
-                         "%.1fs, backend %.1fs] | drive: genwork %.1fs, progressbar "
-                         "%.1fs, eventloop/paint %.1fs over %d ticks | reflow %.1fs "
-                         "| residual %.1fs", self._vb_t, self._img_t, self._n_built,
-                         self._n_compiled, self._compile_t, self._n_scaled,
-                         self._wid_t, _backend, _dw_work, _dw_prog, _dw_gap,
-                         _dw_ticks, self._reflow_t, _resid)
-            def _build_all():
-                # BATCH build (1.3.28): place ALL items with NO per-tick flush. The
-                # per-item synchronous progressbar flush was the ~0.6s/item cost AND
-                # the large-slice deadlock (a flush per item); the actual widget work
-                # is sub-second even at big slices. So build the whole list under one
-                # suspend_configure, then ONE reflow + ONE drained commit.
-                if runwindow.exitFlag.istrue():
-                    return
-                for slot in range(ntotal):
+            def _place_range(start,end):
+                for slot in range(start,end):
                     if runwindow.exitFlag.istrue():
-                        return
+                        return False
                     _place(slot)
                     if slot % 50 == 49: # progress: how far, and is it images?
                         log.info("verify build progress: %d/%d (img %.1fs "
                                  "of %.1fs)", slot+1, ntotal, self._img_t,
                                  time.perf_counter()-_t0)
-                _grid_ok() # OK button + single resume_configure reflow + timing log
-                # VIRTUALIZE (1.3.32): unmap rows outside the viewport so waitdone's
-                # render paints only the ~visible dozen, not all N. EXPERIMENTAL —
-                # comment out this block (or revert the version) to disable.
-                # Skipped when the whole list fits the first screenful: nothing to
-                # unmap, and its winfo/grid round-trips are pure risk (2026-07-10
-                # wedge was somewhere between _grid_ok and the reveal).
-                # DIAG-reveal breadcrumbs (grep to remove): one line BEFORE each
-                # synchronous-Tk step after the build, so a wedge names its call
-                # even without a faulthandler stack.
-                if ntotal>reveal:
-                    log.info("DIAG-reveal virtualize starting (%d items)", ntotal)
-                    try:
-                        self._virtualize_verify(buttonframe, nav_row+1, bc)
-                    except Exception as e:
-                        log.info("verify virtualize skipped: %s", e)
+                return True
+            def _page_alive():
+                try:
+                    return (not runwindow.exitFlag.istrue()
+                            and verifycanary.winfo_exists())
+                except Exception:
+                    return False
+            STREAM_CHUNK=25
+            def _build_all():
+                # FIRST SCREENFUL, REVEAL, THEN STREAM (Kent 2026-12-01: a 389-word
+                # profile page took ~90s behind the wait). Batch (1.3.28) is kept
+                # WITHIN each step — no per-item flush, which was the ~0.6s/item cost
+                # and the large-slice deadlock — but the page is shown after the
+                # first `reveal` words, and the rest are placed STREAM_CHUNK per
+                # after() tick. The OK button is built only when the list is whole
+                # (you can't confirm words you haven't seen); a line where it will be
+                # says so meanwhile.
+                if runwindow.exitFlag.istrue():
+                    return
+                first=min(reveal,ntotal)
+                if not _place_range(0,first):
+                    return
+                _wrap_rows()
+                if first>=ntotal:
+                    _grid_ok() # OK button + single resume_configure reflow + timing log
+                    _reveal()
+                    return
+                # tk: let the scroll region cover what's placed so far (O(n), once per
+                # chunk — the O(n²) was per ITEM); webview: no-ops.
+                buttonframe.resume_configure(); buttonframe.suspend_configure()
+                _reveal()
+                loading=ui.Label(buttonframe.content, font='instructions',
+                    text=_("Loading the rest of the words… OK appears below "
+                           "when they are all here."))
+                loading.grid(row=nav_row, column=0, columnspan=bc, sticky='w')
+                log.info("verify page revealed after %d/%d items in %.1fs; "
+                         "streaming the rest", first, ntotal,
+                         time.perf_counter()-_t0)
+                runwindow.after(1, lambda: _stream(first, loading))
+            def _stream(start, loading):
+                # VIRTUALIZE (1.3.32, tk) is NOT run on a streamed page: it resets
+                # the view to the top (yview_moveto(0)), which would yank a user who
+                # has scrolled while the rest loaded; and the rows are already painted.
+                if not _page_alive():
+                    log.info("verify stream stopped at %d/%d (page ended)",
+                             start, ntotal)
+                    return
+                end=min(start+STREAM_CHUNK, ntotal)
+                if not _place_range(start,end):
+                    return
+                if end<ntotal:
+                    buttonframe.resume_configure(); buttonframe.suspend_configure()
+                    runwindow.after(1, lambda: _stream(end, loading))
+                    return
+                try:
+                    loading.destroy()
+                except Exception:
+                    pass
+                _grid_ok()
+            def _reveal():
                 if runwindow.iswaiting():
                     _wd=time.perf_counter() # DIAG (1.3.30): waitdone()'s full update()
                     log.info("DIAG-reveal waitdone starting") # renders the build backlog

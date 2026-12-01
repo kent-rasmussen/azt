@@ -860,13 +860,16 @@ class ProfileAnalyzer:
         segmental check whose LOCATION is the same in the new profile (locations.carry): the code is
         added under the new profile's verification field (renamed to the check that sits there: C2 of
         CVC → C3 of CVCVC, both C#), and its group annotation follows; a group annotation left on a
-        check that now sorts another location is cleared, to be sorted again. The old profile's codes
-        stay — they are true for that profile. Kent, 2026-11-25."""
+        check that now sorts another location is cleared, to be sorted again. Kent, 2026-11-25.
+        THE OLD PROFILE'S CODES ARE THEN DROPPED (Kent 2026-12-01, reversing "they stay — true
+        for that profile"): a word that left a profile and later came back would otherwise return
+        verified under group names that may have been renamed or joined meanwhile. Only what
+        carries (same location) survives a profile change."""
         ftype = ftype or self.program.params.ftype()
         analang = self.program.db.analang
         tail = ' {} verification'.format(ftype)
         primitive = '{} primitive verification'.format(ftype)
-        added = moved = cleared = 0
+        added = moved = cleared = dropped = 0
         for s in self.program.db.senses:
             fields = {}
             for key in list(getattr(s, 'fields', {})):
@@ -882,7 +885,11 @@ class ProfileAnalyzer:
                 names.update(c for c, _g in filter(None, map(locations.parse_code, codes)))
             annotations = {c: s.annotationvaluebyftypelang(ftype, analang, c) for c in names}
             add, set_ann, clear = locations.carry(current, fields, annotations)
-            if not (add or set_ann or clear):
+            # CV profiles only: an ad hoc slice's '<name> <ftype> verification' is not a
+            # profile the word left, and ad hoc is out of scope for now.
+            stale = [p for p in fields if p != current and fields[p]
+                     and set(self.profilelegit).issuperset(p)]
+            if not (add or set_ann or clear or stale):
                 continue
             if add:
                 # add carries a location code only where the old one had it (verified pooled)
@@ -896,12 +903,16 @@ class ProfileAnalyzer:
             for check in clear:
                 s.annotationvaluebyftypelang(ftype, analang, check, '')
                 cleared += 1
-            log.info("Profile now %s for sense %s: kept %s; moved %s; cleared %s",
-                     current, getattr(s, 'id', '?'), add, set_ann, clear)
-        if added or moved or cleared:
+            for p in stale: # after the carry read them
+                s.verificationtextvalue(p, ftype, value=[])
+                dropped += 1
+            log.info("Profile now %s for sense %s: kept %s; moved %s; cleared %s; dropped "
+                     "old-profile verification %s", current, getattr(s, 'id', '?'), add,
+                     set_ann, clear, stale)
+        if added or moved or cleared or dropped:
             log.info("Location carry-over: %d verification code(s) kept across a profile change, "
-                     "%d group annotation(s) moved, %d cleared to be sorted again.",
-                     added, moved, cleared)
+                     "%d group annotation(s) moved, %d cleared to be sorted again, %d old "
+                     "profile verification field(s) emptied.", added, moved, cleared, dropped)
             self.program.maybewrite(definitely=True)
         return added, moved, cleared
 

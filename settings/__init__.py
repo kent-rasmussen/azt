@@ -1319,6 +1319,15 @@ class Settings(SettingsUI):
         self.storesettingsfile() #default, not status
         ftype=self.program.params.ftype()
         self.program.db.load_ps_profiles(ftype)
+        # …and the sort slices from that same index, or status (rebuilt below
+        # from db) and every slice reader disagree on who is in a profile
+        # (SliceDict.resync_from_db; Kent 2026-12-01).
+        slices=getattr(self.program,'slices',None)
+        if hasattr(slices,'resync_from_db'):
+            try:
+                slices.resync_from_db()
+            except Exception as e:
+                _log.error("Sort-slice resync failed: %s", e)
         # CLEAR-THEN-REBUILD IS ONLY SAFE IF THERE IS SOMETHING TO REBUILD
         # FROM. This became form-dependent on 2026-09-30, when the profile
         # readers learnt to follow the chosen word form: run on a form nobody

@@ -1413,6 +1413,15 @@ class Sort(Categories):
             except Exception as e:
                 log.info("unverify_profile edge flip skipped: %s", e)
         sense.cvprofilevalue(ftype, False)                       # clear confirmed data
+        # …and its segmental verification under that profile: nothing carries (it has no
+        # profile to carry to), and if it comes back to `old` later, its groups may have
+        # been renamed or joined meanwhile — it must be heard again (Kent 2026-12-01).
+        if old and old!='Invalid':
+            try:
+                if sense.verificationtextvalue(old,ftype):
+                    sense.verificationtextvalue(old,ftype,value=[])
+            except Exception as e:
+                log.info("unverify_profile verification clear skipped: %s", e)
         sense.annotationvaluebyftypelang(ftype, self.analang, ftype, '') # clear group
         # Drop the word from the two in-memory places it lives, so it is not
         # re-presented — WITHOUT the O(lexicon) load_ps_profiles rebuild (deferred):
@@ -1647,7 +1656,7 @@ class Sort(Categories):
             return result
         else:
             log.info("No example for {item}; not sorting.".format(item=item))
-            self.program.alphabet.mark_item_macrosorted(item) #don't keep sorting
+            self.program.alphabet.mark_item_no_example(item) #don't keep sorting (survives renew)
     def current_tosort(self,macrosort=False):
         """These are all ordered lists (either by order of listbuilding, or by
         sorted(). Items not on the original list get tacked onto the end, still

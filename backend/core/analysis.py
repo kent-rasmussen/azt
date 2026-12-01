@@ -238,7 +238,53 @@ class ExampleDict(dict):
                                                     check
                                                         ) == str(group) #result str
                     ]
+        if not nodes:
+            self._log_no_examples(group,check,ftype,all_for_cvt,kwargs)
         return nodes
+    def _log_no_examples(self,group,check,ftype,all_for_cvt,kwargs):
+        """DIAG (Kent 2026-12-01, the Noun_CVC_lc_C1=C2_p macrosort loop): a group
+        status calls verified had no example. Say WHICH PATH looked (pooled across a
+        location, or the one slice), and what each word index holds for this group,
+        so the two candidate causes can be told apart: (a) the pooled reader not
+        falling back for a check with no location ('=' checks); (b) the sort slices
+        (slices._profilesbysense) gone stale against db.sensesbyps_profile, which
+        status is rebuilt from."""
+        try:
+            task=getattr(self.program,'task',None)
+            sorting_pooled=getattr(self.program,'sorting_pooled',False)
+            profile=kwargs.get('profile') or self.program.slices.profile()
+            ps=kwargs.get('ps') or self.program.slices.ps()
+            loc=(task.pooled_location(check,profile)
+                    if hasattr(task,'pooled_location') else None)
+            if self.program.params.cvt()=='T':
+                path='tone'
+            elif all_for_cvt:
+                path='all_for_cvt'
+            elif loc:
+                path='pooled at {}'.format(loc)
+            else:
+                path='slice ({}pooled sorting; check has no location)'.format(
+                        '' if sorting_pooled else 'not ')
+            db=self.program.db
+            analang=db.analang
+            def ingroup(senses):
+                return [s for s in senses
+                        if s.annotationvaluebyftypelang(ftype,analang,check)==str(group)]
+            in_slices=ingroup(self.program.slices.senses(ps=ps,profile=profile) or [])
+            in_db=ingroup(getattr(db,'sensesbyps_profile',{}).get(ps,{}).get(profile,[]))
+            anywhere=ingroup(db.senses)
+            log.error("No example for %s=%s (%s %s %s), path: %s. Group members: "
+                      "sort slices %d, db index %d, whole lexicon %d%s",
+                      check,group,ps,profile,ftype,path,len(in_slices),len(in_db),
+                      len(anywhere),
+                      ('; db-only (stale slices?): {}'.format(
+                            [s.id for s in set(in_db)-set(in_slices)][:10])
+                        if set(in_db)-set(in_slices) else ''))
+            if anywhere and not in_db:
+                log.error("  …members elsewhere: %s", [(s.id,s.psvalue(),
+                            s.cvprofilevalue(ftype)) for s in anywhere][:10])
+        except Exception as e:
+            log.error("No example for %s=%s; diagnosis failed: %s",check,group,e)
     def clear_cache(self,**kwargs):
         code=self.program.alphabet.verificationcode(**kwargs)
         if code in self.nodes_by_code:
@@ -735,6 +781,43 @@ class SliceDict(dict):
             self._sensesbyps[ps]=[]
             for prof in self._profilesbysense[ps]:
                 self._sensesbyps[ps]+=self._profilesbysense[ps][prof]
+    def resync_from_db(self):
+        """Make the sort slices agree with db.sensesbyps_profile, the index status is
+        rebuilt from (Settings.reloadstatusdata). Both hold each word under its
+        CONFIRMED profile, but only the db one was rebuilt on a refresh, so a word
+        profiled mid-session (e.g. sent back with 'Not CVC', then re-sorted into CVC
+        on the syllable-profile page) counted in status and was missing from every
+        slice reader — sort/verify lists, pools, and examples: a 'verified' group with
+        no example looped the letter step (Kent 2026-12-01, Noun_CVC_lc_C1=C2_p).
+        In place: ProfileAnalyzer.profilesbysense shares the per-ps dicts. Ad hoc
+        slices and the ps/profile priority orders are left as they are."""
+        db=self.program.db
+        fresh=getattr(db,'sensesbyps_profile',None)
+        if fresh is None:
+            return
+        shared=getattr(getattr(self.program,'profiles',None),'profilesbysense',None)
+        moved=0
+        for ps in set(self._profilesbysense)|set(fresh):
+            new={p:list(v) for p,v in (fresh.get(ps) or {}).items()}
+            tgt=self._profilesbysense.setdefault(ps,{})
+            old_ids={p:{id(s) for s in v} for p,v in tgt.items()}
+            new_ids={p:{id(s) for s in v} for p,v in new.items()}
+            if old_ids!=new_ids:
+                moved+=sum(len(new_ids.get(p,set())^old_ids.get(p,set()))
+                           for p in set(old_ids)|set(new_ids))
+                tgt.clear()
+                tgt.update(new)
+            if isinstance(shared,dict) and shared.get(ps) is not tgt:
+                shared[ps]=tgt
+        if not moved:
+            return
+        for k in [k for k in self if isinstance(k,tuple)]:
+            del self[k] # counts: updateslices only adds keys
+        self.updateslices()
+        self.makesensesbyps()
+        self.renewsenses()
+        log.info("Sort slices resynced from the LIFT profile index: %d word "
+                 "placement(s) changed", moved)
     def renewsenses(self):
         self._senses=[]
         if self.program.params.cvt()=='σ':
