@@ -897,8 +897,15 @@ function _setImage(el, src, compound, px, scaleto) {
                 img.style.height = n + 'px';
                 img.style.width = 'auto';
             } else {
-                img.style.maxWidth = n + 'px';
-                img.style.maxHeight = n + 'px';
+                // THE BOX IS RESERVED BEFORE THE PICTURE LOADS. With only
+                // max-width/max-height the img had no size until decoded, then
+                // its row jumped taller and everything below moved (Kent
+                // 2026-12-02, the bouncing verify page). A fixed n×n box with
+                // `scale-down` keeps the old fit: aspect kept, a small picture
+                // never enlarged.
+                img.style.width = n + 'px';
+                img.style.height = n + 'px';
+                img.style.objectFit = 'scale-down';
             }
         }
     }
@@ -2004,6 +2011,44 @@ function makeDraggable(wid) {
         }
     });
 }
+
+// ── Edge-scroll while dragging ───────────────────────────────────────
+// WebKitGTK doesn't scroll an inner scroller when a drag nears its edge, so a
+// drop target below the visible part of a list could not be reached (Kent
+// 2026-12-02). While one of OUR drags is live (_dragSourceWid), a pointer within
+// EDGE px of a `.wv-scrolling-frame`'s top or bottom scrolls it, faster nearer
+// the edge. CAPTURE phase: droppable widgets stop dragover's propagation, so a
+// bubbling listener would never hear it over them. dragover fires repeatedly
+// while the pointer rests, which is what keeps the scroll going.
+(function () {
+    const EDGE = 48, MAXSTEP = 24;
+    document.addEventListener('dragover', (e) => {
+        if (_dragSourceWid === null || _dragSourceWid === undefined) return;
+        let box = e.target && e.target.closest
+                  ? e.target.closest('.wv-scrolling-frame') : null;
+        if (!box) {
+            // over the gap just outside a list: the nearest scroller vertically
+            // containing the pointer's x
+            const all = document.querySelectorAll('.wv-scrolling-frame');
+            for (const s of all) {
+                const r = s.getBoundingClientRect();
+                if (e.clientX >= r.left && e.clientX <= r.right &&
+                    e.clientY >= r.top - EDGE && e.clientY <= r.bottom + EDGE) {
+                    box = s; break;
+                }
+            }
+        }
+        if (!box || box.scrollHeight <= box.clientHeight) return;
+        const r = box.getBoundingClientRect();
+        let step = 0;
+        if (e.clientY < r.top + EDGE) {
+            step = -Math.ceil(MAXSTEP * (r.top + EDGE - e.clientY) / EDGE);
+        } else if (e.clientY > r.bottom - EDGE) {
+            step = Math.ceil(MAXSTEP * (e.clientY - (r.bottom - EDGE)) / EDGE);
+        }
+        if (step) box.scrollTop += Math.max(-MAXSTEP, Math.min(MAXSTEP, step));
+    }, true);
+})();
 
 function makeDroppable(wid) {
     const el = _widgets.get(wid);

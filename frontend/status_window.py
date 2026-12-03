@@ -94,6 +94,15 @@ class StatusWindow(ui.Window):
         try:
             self.grid_rowconfigure(1, weight=1)
             self.grid_columnconfigure(1, weight=1)
+            # AND ZERO THE CENTRING SPACERS (Kent 2026-12-02: messages in a ~170px
+            # column of a 1192px window). tkinter weights share only EXTRA space,
+            # so the spacers' 3 next to this 1 still let the content keep its
+            # width; webview maps weights to CSS `fr`, which shares ALL of it —
+            # 3fr|1fr|3fr gave the list 1/7 of the window, both ways. With the
+            # spacers at 0 the list fills the window in both backends.
+            for rc in (0, 2):
+                self.grid_rowconfigure(rc, weight=0)
+                self.grid_columnconfigure(rc, weight=0)
         except Exception as e:
             log.info("status window fill-weights failed: %s", e)
         # SIZE IT (Kent 2026-08-25). ScrollingFrame sets grid_propagate(0), so it
@@ -267,6 +276,8 @@ class StatusWindow(ui.Window):
         self._rewrap_job = None
         if not self.winfo_exists():
             return
+        if getattr(ui, '__name__', '').endswith('webview'):
+            return # the browser rewraps to the cell itself (see add())
         n = self._wraplength()
         try:
             for w in self.scroll.content.winfo_children():
@@ -295,9 +306,16 @@ class StatusWindow(ui.Window):
             return # cap reached; the log has everything anyway
         line = '{}: {}'.format(title, text) if title else str(text)
         self._row -= 1
+        # WEBVIEW: the browser wraps to the cell (`.wv-label` max-width 100%), so
+        # no pixel wraplength — a resized window rewraps by itself — and the
+        # `wv-message` class lets an unbroken token (an item code) break anywhere
+        # instead of being clipped (grid.css; Kent 2026-12-02).
+        webview = getattr(ui, '__name__', '').endswith('webview')
         l = ui.Label(self.scroll.content, text=line, anchor='w',
-                    row=self._row, column=0, sticky='ew')
-        try:
+                    row=self._row, column=0, sticky='ew',
+                    **({'cssclass': 'wv-message'} if webview else {}))
+        if not webview: # tkinter only: Tk needs a wraplength in pixels
+          try:
             # SET IT DIRECTLY; DO NOT GO THROUGH wrap(). The old code set the
             # attribute and then called wrap(), on the reasoning that "wrap()
             # takes min(self.wraplength, maxwidth), so this bounds it to the
@@ -349,7 +367,7 @@ class StatusWindow(ui.Window):
                 except Exception:
                     pass
             self._rewrap_job=self.after_idle(self._rewrap)
-        except Exception as e:
+          except Exception as e:
             log.info("status message wrap failed: %s", e)
         try:
             # A REAL reflow, but scheduled — not called inline. `reflow()` settles

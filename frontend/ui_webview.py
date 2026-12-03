@@ -196,6 +196,67 @@ class _JsonApi:
 # Singleton API instance — shared across all widgets in a window
 _api = _JsonApi()
 
+_title_list_said = False
+def _title_str(text):
+    """A window title as GTK takes it: a STRING. A list reached set_title and
+    raised 'Must be string, not list' in pywebview's GTK thread (Kent
+    2026-12-02). tkinter's Tcl joins a list with spaces, so do the same, and
+    name the first caller once so the source can be found."""
+    global _title_list_said
+    if isinstance(text, (list, tuple)):
+        if not _title_list_said:
+            _title_list_said = True
+            import traceback
+            where = ' <- '.join('{}:{}'.format(f.filename.rsplit('/', 1)[-1],
+                                               f.lineno)
+                                for f in reversed(traceback.extract_stack()[-6:-2]))
+            log.info("window title given as a list (joined): %r, from %s",
+                     text, where)
+        return ' '.join(str(t) for t in text)
+    return text if isinstance(text, str) else str(text)
+
+
+def suspend_refit(window):
+    """Hold window fits while a page builds in batches; see `_request_refit`."""
+    if window is not None:
+        window._refit_suspended = True
+
+
+def resume_refit(window, trigger='page complete'):
+    """End `suspend_refit`; one fit now if anything asked meanwhile."""
+    if window is None:
+        return
+    window._refit_suspended = False
+    if getattr(window, '_refit_pending', False):
+        window._refit_pending = False
+        _request_refit(window, trigger)
+
+
+def hold_columns(frame, ncols):
+    """Give `frame`'s first `ncols` grid columns equal shares of its width
+    while a list streams into it. Unweighted columns are `auto` — as wide as
+    the widest thing placed so far — so every chunk that brought a longer word
+    widened its column and shifted its neighbours sideways (Kent 2026-12-02,
+    the bouncing verify page). Equal weights tie the widths to the window, not
+    the words; long words wrap meanwhile. `release_columns` lets them size to
+    content ONCE, when the list is whole."""
+    for i in range(ncols):
+        try:
+            frame.grid_columnconfigure(i, weight=1)
+        except Exception as e:
+            log.info("hold_columns: column %s not held: %s", i, e)
+
+
+def release_columns(frame, ncols):
+    """End `hold_columns`: back to content-sized (`auto`) columns, one
+    recalculation."""
+    for i in range(ncols):
+        try:
+            frame.grid_columnconfigure(i, weight=0)
+        except Exception as e:
+            log.info("release_columns: column %s not released: %s", i, e)
+
+
 def _request_refit(window, trigger, delay=0.4):
     """Ask a window to fit its content SOON, once, however often we ask.
 
@@ -224,6 +285,13 @@ def _request_refit(window, trigger, delay=0.4):
     if not hasattr(window, 'fit_to_content'):
         return
     window._refit_serial = getattr(window, '_refit_serial', 0) + 1
+    if getattr(window, '_refit_suspended', False):
+        # A page building in batches (the streamed verify list) holds fits
+        # until it is whole: the coalescing gives up after 6 rounds, so a 90 s
+        # build was measured 30-40 times, re-laying the page each time (Kent
+        # 2026-12-01). `resume_refit` asks once at the end.
+        window._refit_pending = True
+        return
     if getattr(window, '_refit_timer', None) is not None:
         return                      # one is already on its way
     # THE SERIAL AS IT IS NOW, so a burst that has already ENDED fits on the
@@ -4275,13 +4343,42 @@ class CheckButton(_WebviewWidget):
         elif large:
             kwargs['box_large'] = True
         self._command = kwargs.pop('command', None)
+        # THE BOX SHOWS ITS VARIABLE (Kent 2026-12-02: the Digraphs page drew every
+        # box empty while every digraph was on). widgets.js reads `checked` at
+        # creation and on configure; nothing here ever sent it, so a box started
+        # unchecked whatever its variable held, and a click "to turn it on" only
+        # set what was already set. onvalue/offvalue as tkinter: the variable
+        # holds those, the box shows on == onvalue.
+        self._onvalue = kwargs.pop('onvalue', True)
+        self._offvalue = kwargs.pop('offvalue', False)
+        try:
+            kwargs['checked'] = self._variable.get() == self._onvalue
+        except Exception:
+            kwargs['checked'] = False
         kwargs['font'] = font
         super().__init__(parent, widget_type='checkbutton', **kwargs)
         _api.register(self._wid, 'toggle',
                       lambda data: self._on_toggle(data.get('checked', False)))
+        # …and follows it when code changes it (select/deselect, a page reset).
+        try:
+            self._variable.trace_add('write', lambda *_a: self._from_variable())
+        except Exception as e:
+            log.info("checkbutton {}: couldn't follow its variable ({})"
+                     "".format(self._wid, e))
+
+    def _from_variable(self):
+        try:
+            on = self._variable.get() == self._onvalue
+            if on != getattr(self, '_shown_checked', None):
+                self._shown_checked = on
+                self.configure(checked=on)
+        except Exception as e:
+            log.info("checkbutton {}: couldn't show its variable ({})"
+                     "".format(getattr(self, '_wid', '?'), e))
 
     def _on_toggle(self, checked):
-        self._variable.set(checked)
+        self._shown_checked = bool(checked)
+        self._variable.set(self._onvalue if checked else self._offvalue)
         if self._command:
             self._command()
 
@@ -7549,6 +7646,7 @@ class Toplevel(_WebviewWidget):
         for every visible window — five per tick in the first sort run."""
         if text is None:
             return getattr(self, '_title_text', '')
+        text = _title_str(text)
         self._title_text = text
         self._wv_call('set_title', text)
         return text
@@ -7913,6 +8011,15 @@ class Toplevel(_WebviewWidget):
         # window used before the two were separated. A task owned by the
         # root still returns to the chooser, because the chooser is what it
         # was covering. See the modal-window-stack item.
+        # A NEXT PAGE FOLLOWS (one-shot, set by the sort flow when it closes a page
+        # only to open the next): revealing the task window in between was a flash
+        # of it between every two verify pages (Kent 2026-12-02). If no page does
+        # follow, the flow's own quit (_safe_quit_runwindow) reveals it then.
+        if getattr(self, '_next_page_follows', False):
+            self._next_page_follows = False
+            log.info("window {}: a next page follows; not revealing what it "
+                     "covers".format(self._wid))
+            return
         parent = getattr(self, '_modal_on', None) \
                  or getattr(self, 'parent', None)
         if parent is None or not getattr(parent, '_exists', False):
@@ -8530,10 +8637,18 @@ class Toplevel(_WebviewWidget):
         """Stop a running drive_work. Safe when nothing is running."""
         self._driving = False
 
-    def wait_and_drive_work(self, generator, msg=None, on_done=None,
+    def wait_and_drive_work(self, msg, generator=None, on_done=None,
                             **kwargs):
         """Raise the wait, drive the work, close the wait — tkinter's pairing
-        of the two, and the name several call sites use."""
+        of the two, and the name several call sites use.
+
+        (msg, generator), AS TKINTER: every caller passes the message first. This
+        took (generator, msg), so the message string was DRIVEN as the work and
+        the generator shown as the text ("<generator object …>", Kent 2026-12-02)
+        — the glyph-name update never ran. A reversed call is still accepted."""
+        if isinstance(generator, str) or (generator is None
+                                          and not isinstance(msg, str)):
+            msg, generator = generator, msg
         self.wait(msg=msg, **kwargs)
         self.drive_work(generator, on_done=on_done)
 
@@ -9366,6 +9481,7 @@ class Root(_WebviewWidget):
         splits the result)."""
         if text is None:
             return getattr(self, '_title_text', '')
+        text = _title_str(text)
         self._title_text = text
         self._wv_call('set_title', text)
         return text
@@ -9644,10 +9760,14 @@ class Root(_WebviewWidget):
         """
         self._driving = False
 
-    def wait_and_drive_work(self, generator, msg=None, on_done=None,
+    def wait_and_drive_work(self, msg, generator=None, on_done=None,
                             **kwargs):
         """Show the wait dialog, drive the work, close it. tkinter's pairing
-        of the two, and the name several call sites use."""
+        of the two, and the name several call sites use. (msg, generator) as
+        tkinter — see the other wait_and_drive_work above."""
+        if isinstance(generator, str) or (generator is None
+                                          and not isinstance(msg, str)):
+            msg, generator = generator, msg
         self.wait(msg=msg, **kwargs)
         self.drive_work(generator, on_done=on_done)
 

@@ -599,11 +599,39 @@ class Sort(Categories):
         location_rank order; the page profile is the member with the most words.
         None when not pooled or nothing is left (caller falls back to ncheck/nprofile,
         which walk profile by profile and land on members of finished pools)."""
-        if not self.pooled_location():
+        here=self.pooled_location()
+        if not here:
             return None
+        # THE LOCATION JUST FINISHED IS NOT "NEXT". A pool can be done as a whole
+        # while one member's own node still reads to-do (status.checks below asks
+        # per profile), so #C picked #C again — maybesort found nothing, updated,
+        # and picked it again, every ~10 s (Kent 2026-12-02, "nbq cycling").
+        # Remembered for the session: a location the pooled flow finished is done.
+        done=self.__dict__.setdefault('_pools_finished',set())
+        done.add(here)
         status=self.program.status
         slices=self.program.slices
         ps=slices.ps()
+        # DIAG (Kent 2026-12-02: "one profile there still looks unfinished: this would
+        # seem to be the problem"). The pooled flow just found nothing left here; name
+        # every member that still reads to-do on its OWN record, and why.
+        try:
+            for mps,mp,mc in self.pool_members():
+                k=dict(cvt=self.cvt,ps=mps,profile=mp,check=mc)
+                n=status.node(_member=True,**k)
+                tosort=status.checktosort(**k)
+                tojoin=status.checktojoin(**k)
+                unver=[g for g in (n.get('groups') or [])
+                       if g not in (n.get('done') or []) and g!='NA']
+                if tosort or tojoin or unver:
+                    nun=len([s for s in slices.senses(ps=mps,profile=mp)
+                             if self.getitemgroup(s,mc) in ('',None,'None')])
+                    log.error("DIAG-pool-unfinished %s: member %s %s reads to-do: "
+                              "tosort=%s (%d word(s) with no group), tojoin=%s, "
+                              "unverified=%s",here,mp,mc,bool(tosort),nun,
+                              bool(tojoin),unver)
+        except Exception as e:
+            log.info("pool-unfinished diag skipped: %s",e)
         best={} # loc -> (rank, -words, profile, check)
         for p in slices.profiles(ps):
             try:
@@ -613,6 +641,8 @@ class Sort(Categories):
                 continue
             for c in todo:
                 loc=locations.check_location(p,c)
+                if loc and loc in done:
+                    continue
                 words=int(slices.get((p,ps),0) or 0)
                 key=loc or (p,c) # location-less checks stay per profile
                 cand=(self.location_rank(loc,c),-words,p,c)
@@ -928,6 +958,12 @@ class Sort(Categories):
             except Exception as e:
                 log.info("Exception: {}".format(e))
         def warnorcontinue(return_value): #mostly for testing
+            if return_value=='superseded':
+                # A menu action replaced this page and runs its own flow: this
+                # (older) maybesort neither restarts nor warns "not done".
+                log.info("maybesort: page superseded; leaving the window to the "
+                         "new flow")
+                return None
             if self.ui.exitFlag.istrue():
                 log.info("the task is exited; done with maybesort")
                 pass #just return, below, if the task is exited
@@ -952,7 +988,10 @@ class Sort(Categories):
                 # this run changed something. Without it, pooled sorting left new rows
                 # (other profiles' words) off the table until the task was reopened
                 # (Kent 2026-12-01, #V → VC row missing).
-                if True in self.did.values():
+                # ONLY WHEN A ROW IS MISSING (Kent 2026-12-01: a whole-table rebuild
+                # takes 30+ s): pooled work can give a profile its first data, and
+                # the table has no row for it; anything else the table already shows.
+                if True in self.did.values() and self._board_lacks_pool_rows():
                     try:
                         self.status.maybeboard()
                     except Exception as e:
@@ -1022,6 +1061,22 @@ class Sort(Categories):
             return
         log.info("Maybe Verify")
         groupstoverify=self.groups(toverify=True)
+        # DIAG (Kent 2026-12-01: verified groups keep coming back): remember what
+        # this check had verified on the last pass; a group that was verified then
+        # and needs verifying now, without having been joined into, gets its
+        # code-less words named (Categories._log_lost_verification).
+        try:
+            _key=(self.cvt,self.program.slices.ps(),self.program.slices.profile(),
+                  self.program.params.check())
+            _now=set(self.program.status.node()['done'])
+            _was=getattr(self,'_done_seen',{}).get(_key)
+            if _was:
+                self._log_lost_verification(_was,_key[3],_key[2],
+                                            *getattr(self,'_last_join',('','')))
+            self.__dict__.setdefault('_done_seen',{})[_key]=_now
+            self._last_join=('','')
+        except Exception as e:
+            log.info("lost-verification pass check skipped: %s",e)
         if groupstoverify:
             log.info("Going to verify the first of these groups now: {groups}".format(
                                     groups=self.groups(toverify=True)))
@@ -1158,6 +1213,27 @@ class Sort(Categories):
                 on_done=after_annotations)
             return # forms_done advances; do NOT also advance in parallel
         self._advance_after_slice()
+    def _board_lacks_pool_rows(self):
+        """True if a pool member with sorted groups has no row on the status table."""
+        members=self.pool_members() if self.pooled_location() else []
+        if not members:
+            return False
+        rows=getattr(self.status,'profiles',None) # the table's rows (makeprogresstable)
+        if rows is None or callable(rows):
+            return False # no table built yet: nothing to be missing from
+        rows=set(rows)
+        st=self.program.status
+        for ps,p,c in members:
+            if p in rows:
+                continue
+            try:
+                n=st.node(cvt=self.cvt,ps=ps,profile=p,check=c,_member=True)
+            except Exception:
+                continue
+            if [g for g in (n.get('groups') or []) if g!='NA']:
+                log.info("status table lacks row %s (pooled data); redrawing",p)
+                return True
+        return False
     def _autoverify_single_unit_glyphs(self,glyphs):
         """Letters holding ONE group (one unit, pooled) have nothing to compare, so
         verify() auto-verifies them ('only has 1 example') — but one per maybesort
@@ -1476,7 +1552,12 @@ class Sort(Categories):
         sl=getattr(self.program,'syllable_slices',None)
         if (sl is None or sl.ps!=params.SYLLABLE_PREP_PS or sl.ftype!=ftype):
             sl=SyllableSliceDict(self.program,params.SYLLABLE_PREP_PS,ftype)
-        sl.build() # slice indices for the move's placement
+            self._edge_sl_ready=False
+        if not getattr(self,'_edge_sl_ready',False):
+            sl.build() # slice indices for the move's placement
+            # Within a group batch (unverify_profiles), once; a lone word
+            # (unverify_profile outside a batch) clears it, so it builds fresh.
+            self._edge_sl_ready=True
         if sl._group_of(sense,check)==want:
             return
         moved=sl._move_misfit(sense,check)
@@ -1484,8 +1565,21 @@ class Sort(Categories):
                  sense.id, check, implied, moved, old)
     def unverify_profile(self,sense,advance=True):
         """For `sense` and every sense in its sameSort set (samesort.py)."""
+        if not getattr(self,'_edge_batch',False):
+            self._edge_sl_ready=False # a lone word: build the prep slicing fresh
         for s in samesort.members(self.program,sense):
             self._unverify_profile(s,advance)
+    def unverify_profiles(self,senses):
+        """unverify_profile for a whole group (the verify page's group edge escape),
+        building the syllable-prep slicing ONCE, not once per word (_flip_edge)."""
+        self._edge_sl_ready=False
+        self._edge_batch=True
+        try:
+            for s in senses:
+                self.unverify_profile(s,advance=False)
+        finally:
+            self._edge_batch=False
+            self._edge_sl_ready=False
     def _unverify_profile(self,sense,advance=True):
         """'Not {profile}' — DEFER, don't disrupt. Clear the word's CONFIRMED
         profile DATA (plain …-x-cvprofile) and its profile sort-group annotation
@@ -2068,6 +2162,7 @@ class Sort(Categories):
         if macrosort: #generalize
             self.program.alphabet.save_settings()
             self.program.settings.storesettingsfile('alphabet')
+        self.ui.runwindow._next_page_follows=True # maybesort opens the next page
         self.ui.runwindow.on_quit()
         return 1
     def re_presort(self):
@@ -2149,7 +2244,21 @@ class Sort(Categories):
         self.reverifying=True
         if self._restart_from_sort_page():
             return
+        self._supersede_pages()
         self.runcheck()
+    def _supersede_pages(self):
+        """A menu action is about to put a NEW page in the run window. A page loop
+        already waiting there (join, verify) must not carry on when its wait is
+        released by that teardown: the join page went on to its next pair and built
+        it into a destroyed frame, so its buttons landed down the side of the new
+        verify page (Kent 2026-12-01, Reverify group mid-join). Bump the page token;
+        a loop that wakes to a changed token returns 'superseded' and touches nothing."""
+        self._page_gen=getattr(self,'_page_gen',0)+1
+    def _superseded(self,gen):
+        if getattr(self,'_page_gen',0)!=gen:
+            log.info("page superseded by a menu action; this loop bows out")
+            return True
+        return False
     def _restart_from_sort_page(self):
         """From a sort page whose loop is running (e.g. macrosort), hand the
         work back to THAT loop, as 'Resort' does: close the item on show,
@@ -2202,6 +2311,7 @@ class Sort(Categories):
         # Through update(): the group's distinctions go with its verification.
         self.program.status.update(group=group,verified=False)
         self.reverifying=True
+        self._supersede_pages()
         self.runcheck()
     def verifyselected(self, macrosort=False):
         selected=self.buttonframe.get_selected()
@@ -2444,8 +2554,19 @@ class Sort(Categories):
             prep=_("On the next page, you will verify the words that do NOT "
                    "have {checkname}.").format(checkname=checkname)
         else:
+            # "{X} words" describes WORDS, so a pooled edge takes the word
+            # description ('consonant final words'), not the location's name
+            # ('final consonant words', Kent 2026-12-01).
+            loc=self.pooled_location(check) if not macrosort else None
+            params=self.program.params
+            if loc in ('#C','#V'):
+                words=params.profile_class_initial_name(loc[1])
+            elif loc in ('C#','V#'):
+                words=params.profile_class_final_name(loc[0])
+            else:
+                words=checkname
             prep=_("On the next page, you will verify the {checkname} "
-                   "words.").format(checkname=checkname)
+                   "words.").format(checkname=words)
         # build_verify_layout owns the wait dialog now (it drives the first-page
         # build through wait_and_drive_work, which shows the progress bar, then
         # reveals the window); so create the run window WITHOUT a wait here.
@@ -2475,7 +2596,10 @@ class Sort(Categories):
         # page and there is no page transition to wedge XWayland. Wait on the
         # off-screen completion canary; the OK button at the end of the list
         # destroys it. exitFlag = the user quit instead of confirming.
+        _gen=getattr(self,'_page_gen',0)
         self.ui.runwindow.wait_window(self.verifycanary)
+        if self._superseded(_gen): # a menu action replaced this page
+            return 'superseded'
         if self.ui.runwindow.exitFlag.istrue(): #user exited, not hit OK
             return
         log.debug("User selected '{selection}', moving on.".format(selection=oktext))
@@ -2494,6 +2618,9 @@ class Sort(Categories):
                 updatestatus(False) #on *finishing* with one/none
         else:
                 updatestatus(True)
+        # maybesort restarts on this return and opens the next page: don't flash
+        # the task window in between (webview; tkinter ignores the attribute).
+        self.ui.runwindow._next_page_follows=True
         self.ui.runwindow.on_quit()
         return 1
     # Flagging the SECOND-TO-LAST member of a group used to remove the last one
@@ -2716,6 +2843,8 @@ class Sort(Categories):
         from macrosort, `check` from params, the button class from sort_ui)."""
         img_mod='glyphs' if macrosort else ''
         check=self.program.params.check()
+        if not macrosort: # DIAG: the joined pair isn't "lost" (maybesort Maybe Verify)
+            self._last_join=tuple(pair)[:2]
         def finish():
             # The join PAGE is done once a pair is joined, so quitting its run
             # window was the whole ending. A caller that stays open — the sort
@@ -2865,6 +2994,7 @@ class Sort(Categories):
             response_button_frame, img_mod, join_pair, distinguish_pair)
         buttons={}
         # self.last_pair=[]
+        _gen=getattr(self,'_page_gen',0)
         while pairs:
             self.progress.current(1 -len(pairs)/npairs)
             self.current_pair=pairs[0]
@@ -2881,12 +3011,15 @@ class Sort(Categories):
             self.ui.runwindow.deiconify()
             self.ui.runwindow.update_idletasks()
             pair_frame.wait_window(self.canary)
+            if self._superseded(_gen): # a menu action replaced this page
+                return 'superseded'
             if self.did[f'join{img_mod}']:
                 return 1
             if self.ui.runwindow.exitFlag.istrue():
                 log.info("Runwindow exited.")
                 return
             pairs=get_pairs()
+        self.ui.runwindow._next_page_follows=True # maybesort opens the next page
         self.ui.runwindow.on_quit()
         return 1
     def tryNAgain(self):

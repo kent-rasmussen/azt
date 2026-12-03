@@ -4753,9 +4753,9 @@ msgid "These all DO NOT have {checkname}"
 msgstr "这些都没有{checkname}"
 
 #: /home/kentr/bin/raspy/azt/main.py:10473
-#, python-brace-format
+#, fuzzy, python-brace-format
 msgid "These all have the same {checkname}"
-msgstr ""
+msgstr "这些词的{checkname}都相同"
 
 #: /home/kentr/bin/raspy/azt/main.py:10447
 msgid "These all should use the same letter"
@@ -6519,7 +6519,16 @@ msgstr "迭代值类型问题 "
 
 #: /home/kentr/bin/raspy/azt/main.py:10153
 msgid "profile"
-msgstr "个人信息"
+msgstr "音节结构"
+
+# "Moving on to the next {next_thing}!" — the next place in the word to sort
+# (pooled sorting), e.g. after the initial consonant, the final consonant.
+msgid "location"
+msgstr "位置"
+
+# Verify page, right-click on the title/OK: {what} describes the WORDS ("vowel final").
+msgid "All of these are {what}"
+msgstr "这些词都是{what}"
 
 #: /home/kentr/bin/raspy/azt/lift.py:2827
 #, fuzzy, python-brace-format
@@ -11208,3 +11217,59 @@ msgstr "与所有标记为 {pool} 的格子一起分类"
 #, fuzzy
 msgid "{ps} (sorting all together)"
 msgstr "{ps}（全部一起分类）"
+
+#, fuzzy
+msgid "Sorting {mode}"
+msgstr "分类方式：{mode}"
+
+#, fuzzy
+msgid "groups of profiles"
+msgstr "按音节结构组"
+
+#, fuzzy
+msgid "one profile at a time"
+msgstr "一次一个音节结构"
+
+#, fuzzy
+msgid "sort a check across every profile where it is the same, or in one profile at a time"
+msgstr "在所有相同位置的音节结构中一起分类，或一次分类一个音节结构"
+
+#, fuzzy
+msgid "initial consonant"
+msgstr "词首辅音"
+
+#, fuzzy
+msgid "final consonant"
+msgstr "词尾辅音"
+
+#, fuzzy
+msgid "initial vowel"
+msgstr "词首元音"
+
+#, fuzzy
+msgid "final vowel"
+msgstr "词尾元音"
+
+#, fuzzy
+msgid "for ‘{check}’"
+msgstr "关于“{check}”"
+
+#, fuzzy
+msgid "All ‘{check}’ groups are verified and distinct!"
+msgstr "所有“{check}”组都已核实且相互区分！"
+
+#, fuzzy
+msgid "Hey, you’re not done sorting by {check}!\nCome back when you have time; restart where you left off by pressing ‘{button}’"
+msgstr "嘿，您还没有完成按{check}的分类！\n有空时再回来；按“{button}”从上次停下的地方继续"
+
+#, fuzzy
+msgid "Loading the rest of the words… OK appears below when they are all here."
+msgstr "正在加载其余的词……全部加载后，下方会出现“确定”。"
+
+#, fuzzy
+msgid "Letters with only one group, marked verified together: {glyphs}"
+msgstr "只有一个组的字母，已一并标为已核实：{glyphs}"
+
+#, fuzzy
+msgid "All grammatical categories"
+msgstr "所有语法类别"

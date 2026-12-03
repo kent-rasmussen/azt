@@ -73,6 +73,12 @@ class SameSort:
                     return [s for s in full if s is sense or inpool(s)]
             except Exception as e:
                 log.info("sameSort: not narrowed to the pool ({e})".format(e=e))
+            # Not in the pool: NOT the whole set. Other categories join a write only
+            # when sorting all categories together (Kent 2026-12-02); otherwise
+            # narrow as unpooled, to this sense's own category.
+            if not getattr(self.program, 'sorting_all_ps', False):
+                ps = sense.psvalue()
+                return [s for s in full if s is sense or s.psvalue() == ps]
             return full
         inside = getattr(getattr(self.program, 'slices', None), 'in_current', None)
         try:

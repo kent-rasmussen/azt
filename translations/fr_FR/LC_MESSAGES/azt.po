@@ -2692,7 +2692,7 @@ msgstr "Déplacer les données du champ lexème vers les champs de citation"
 #: /home/kentr/bin/raspy/azt/main.py:10162
 #, python-brace-format
 msgid "Moving on to the next {next_thing}!"
-msgstr "Passons à la prochaine {next_thing}!"
+msgstr "Passons au suivant : {next_thing} !"
 
 #: /home/kentr/bin/raspy/azt/main.py:281
 msgid "Multiple/all territories"
@@ -6185,7 +6185,7 @@ msgstr "changer pour d'autres types de vérification"
 
 #: /home/kentr/bin/raspy/azt/main.py:10148
 msgid "check"
-msgstr "vérifier"
+msgstr "test"
 
 #: /home/kentr/bin/raspy/azt/main.py:15582
 msgid "checking for an OK analysis across all checks"
@@ -6670,6 +6670,15 @@ msgstr "problème avec le type de valeur d'itération "
 #: /home/kentr/bin/raspy/azt/main.py:10153
 msgid "profile"
 msgstr "profil"
+
+# "Moving on to the next {next_thing}!" — the next place in the word to sort
+# (pooled sorting), e.g. after the initial consonant, the final consonant.
+msgid "location"
+msgstr "position"
+
+# Verify page, right-click on the title/OK: {what} describes the WORDS ("vowel final").
+msgid "All of these are {what}"
+msgstr "Tous ces mots sont {what}"
 
 #: /home/kentr/bin/raspy/azt/lift.py:2827
 #, python-brace-format
@@ -11247,3 +11256,64 @@ msgstr "Trié avec toutes les cases marquées {pool}"
 #, fuzzy
 msgid "{ps} (sorting all together)"
 msgstr "{ps} (tri de toutes ensemble)"
+
+#, fuzzy
+msgid "Sorting {mode}"
+msgstr "Tri {mode}"
+
+#, fuzzy
+msgid "groups of profiles"
+msgstr "par groupes de profils"
+
+#, fuzzy
+msgid "one profile at a time"
+msgstr "un profil à la fois"
+
+#, fuzzy
+msgid "sort a check across every profile where it is the same, or in one profile at a time"
+msgstr "trier un test dans tous les profils où il est le même, ou un profil à la fois"
+
+#, fuzzy
+msgid "initial consonant"
+msgstr "consonne initiale"
+
+#, fuzzy
+msgid "final consonant"
+msgstr "consonne finale"
+
+#, fuzzy
+msgid "initial vowel"
+msgstr "voyelle initiale"
+
+#, fuzzy
+msgid "final vowel"
+msgstr "voyelle finale"
+
+# {checkname} may be feminine (consonne) or masculine: "même" is invariant.
+#, fuzzy
+msgid "These all have the same {checkname}"
+msgstr "Même {checkname} pour tous ces mots"
+
+#, fuzzy
+msgid "for ‘{check}’"
+msgstr "pour ‘{check}’"
+
+#, fuzzy
+msgid "All ‘{check}’ groups are verified and distinct!"
+msgstr "Tous les groupes ‘{check}’ sont vérifiés et distincts !"
+
+#, fuzzy
+msgid "Hey, you’re not done sorting by {check}!\nCome back when you have time; restart where you left off by pressing ‘{button}’"
+msgstr "Hé, vous n’avez pas fini de trier par {check} !\nRevenez quand vous aurez le temps ; reprenez là où vous en étiez en appuyant sur ‘{button}’"
+
+#, fuzzy
+msgid "Loading the rest of the words… OK appears below when they are all here."
+msgstr "Chargement des autres mots… OK apparaîtra en bas quand ils seront tous là."
+
+#, fuzzy
+msgid "Letters with only one group, marked verified together: {glyphs}"
+msgstr "Lettres à un seul groupe, marquées vérifiées ensemble : {glyphs}"
+
+#, fuzzy
+msgid "All grammatical categories"
+msgstr "Toutes les catégories grammaticales"

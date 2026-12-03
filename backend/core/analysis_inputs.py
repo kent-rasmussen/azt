@@ -1226,6 +1226,15 @@ class CheckParameters(object):
             # log.info(f"{cvt=},{codes=}")
             if check in codes:
                 return cvt
+        # Cn / Vn beyond the generated list (it stops at 6: renewchecks). Pooled
+        # sorting writes them — a C# pool's member CCVCCCVCC sorts its C7 — and the
+        # status rebuild refused them ("Not a check … 'C7'"), so those members got
+        # groups but never their LIFT 'done', and every pool group with a word in
+        # one read unverified after each rebuild (Kent 2026-12-01: d, n, t back
+        # after every join).
+        if (isinstance(check,str) and len(check)>1 and check[0] in 'CV'
+                and check[1:].isdigit()):
+            return check[0]
     def cvcheckname(self,code=None):
         if self.cvt() == 'T':
             code='T'

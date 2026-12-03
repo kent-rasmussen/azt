@@ -2107,6 +2107,15 @@ def _floored_summary(attr):
             "result produces one-character lines and unreachable buttons.",
             attr,d['n'],d['worst'],d['total'],d['sib'][0],d['sib'][1])
 _app_root = None  # the application's main themed ui.Root (set in Root.post_tk_init)
+def suspend_refit(window):
+    """Mirror of ui_webview.suspend_refit: tkinter has no content-fit to hold."""
+def resume_refit(window, trigger='page complete'):
+    """Mirror of ui_webview.resume_refit (no-op here)."""
+def hold_columns(frame, ncols):
+    """Mirror of ui_webview.hold_columns (no-op here: tk's wrap helper sizes
+    the rows)."""
+def release_columns(frame, ncols):
+    """Mirror of ui_webview.release_columns (no-op here)."""
 def wrap_to_container(container,cols=1,reserve=0,minimum=60,maxdepth=2,
                     targets_parent=None,less=None):
     """Keep descendant labels'/buttons' `wraplength` matched to the container's

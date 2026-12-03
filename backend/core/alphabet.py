@@ -342,8 +342,16 @@ class Alphabet():
         senses but no image is NOT pruned — only truly memberless ones."""
         d=self.glyph_members()
         stale=[]
+        # ALREADY KNOWN TO HAVE MEMBERS: items_existing was rebuilt from LIFT by
+        # refresh_items just before this (renew_items_tomacrosort), and an item
+        # is in it only if its group has words. Asking getexamples again for each
+        # one scanned the lexicon/pool per item: 11-17 s per letter-step lap
+        # (Kent 2026-12-01). Only items NOT in it are checked.
+        existing=getattr(self,'items_existing',None) or set()
         for glyph, items in d.items():
             for item in items:
+                if item in existing:
+                    continue
                 try:
                     kwargs=self.parse_verificationcode(item)
                     group=kwargs.pop('group')
@@ -377,11 +385,13 @@ class Alphabet():
             for c in cvts:
                 d[c].remove(glyph)
         log.info(_("‘{glyph}’ removed from verified list").format(glyph=glyph))
-        # Same rule as StatusDict.update: a glyph that loses verification
-        # loses every "distinct from" pair naming it (Kent, 2026-10-02) — on
-        # ITS tier, not the page's.
-        for c in cvts:
-            self.undistinguish_any_with(glyph,cvt=c)
+        # LETTER DISTINCTIONS SURVIVE A MEMBERSHIP CHANGE (Kent 2026-12-02,
+        # reversing the 2026-10-02 rule for LETTERS only): one group moving in or
+        # out of a letter doesn't call in question that two letters are different,
+        # and re-asking every pair put a lot of work on the user; a wrong
+        # distinction can still be undone by joining letters later. Sort GROUPS
+        # keep the old rule (StatusDict.update). Undistinguishing on purpose
+        # ("go back and join") is a separate call and unchanged.
         return self.glyphdict(d)
     def cull_glyphdict(self):
         """This limits the verified glyphs to those that actually have members.
@@ -555,25 +565,43 @@ class Alphabet():
         the check has no location — '=' checks, tone)."""
         if not self._pooled():
             return None
+        # CACHED (Kent 2026-12-01: letter pages slow). An item code's pool is a
+        # pure function of the code and two settings, and unit_items asked it for
+        # every item on every call — O(items²) per refresh with thousands of items.
+        allps=bool(getattr(self.program,'sorting_all_ps',False))
+        cache=self.__dict__.setdefault('_pool_key_cache',{})
+        ck=(code,allps)
+        if ck in cache:
+            return cache[ck]
         try:
             p=self.parse_verificationcode(code)
         except ValueError:
+            cache[ck]=None
             return None
         from backend.core import locations
         loc=locations.check_location(p['profile'],p['check'])
-        if not loc:
-            return None
-        scope='All' if getattr(self.program,'sorting_all_ps',False) else p['ps']
-        return (scope,p['ftype'],loc)
+        out=(('All' if allps else p['ps']),p['ftype'],loc) if loc else None
+        cache[ck]=out
+        return out
     def unit_items(self,item):
         """Every stored item of `item`'s pool group (itself only, when not pooled)."""
         key=self.pool_key(item)
         if key is None:
             return [item]
         group=self.parse_verificationcode(item)['group']
-        known=set(getattr(self,'items_existing',()))|{item}
-        return sorted(i for i in known if self.pool_key(i)==key
-                        and self.parse_verificationcode(i)['group']==group)
+        # One index per items_existing set, not a scan of it per call (was O(n²)).
+        known=getattr(self,'items_existing',None) or set()
+        stamp=(id(known),len(known),bool(getattr(self.program,'sorting_all_ps',False)))
+        if getattr(self,'_unit_index_stamp',None)!=stamp:
+            idx={}
+            for i in known:
+                k=self.pool_key(i)
+                if k is not None:
+                    idx.setdefault((k,self.parse_verificationcode(i)['group']),
+                                   set()).add(i)
+            self._unit_index=idx
+            self._unit_index_stamp=stamp
+        return sorted(self._unit_index.get((key,group),set())|{item})
     def conflict_code(self,code):
         """What two items of one letter must not share (with different groups): the
         slice (ps_profile_ftype_check), or, pooled, the pool."""
@@ -595,6 +623,7 @@ class Alphabet():
     def refresh_items(self):
         self.items_present=set()
         self.items_existing=set()
+        self._unit_index_stamp=None # a new set may reuse the old one's id
         k={'ftype':self.program.params.ftype()} #ftype may need to iterate some day
         for _ in self.program.settings.reloadstatusdata():
             pass
@@ -734,9 +763,17 @@ class Alphabet():
     def renew_items_tomacrosort(self,cvt):
         self._itemsmacrosorted=set()
         self._itemstomacrosort=set()
+        import time as _time
+        _t=[_time.perf_counter()]
         self.refresh_items()
+        _t.append(_time.perf_counter())
         self.prune_empty_glyph_members()  # drop groups emptied by profile-unsort
+        _t.append(_time.perf_counter())
         self.kick_conflicting_glyph_members()  # un-glyph same-slice conflicts (→ re-sort)
+        _t.append(_time.perf_counter())
+        # Timing (Kent 2026-12-01: ~15 s unlogged here on every letter-step lap).
+        log.info("renew letter items: refresh %.1fs, prune %.1fs, kick %.1fs",
+                 _t[1]-_t[0],_t[2]-_t[1],_t[3]-_t[2])
         # ONE SET, BUILT ONCE. This flattened every glyph's members into a
         # fresh LIST inside the loop — so `glyph_members()` was called and
         # the whole structure rebuilt for every item present, and then
@@ -841,8 +878,18 @@ class Alphabet():
             # (missed in the 2026-08-01 ErrorNotice→NotifyUser pass; Kent
             # 2026-08-24). The recurring-conflict sentence still earns its place,
             # it just doesn't need a modal to carry it.
+            # READABLE ITEMS (Kent 2026-12-01: illegible): not the raw codes as a
+            # Python list — 'Noun_CCVCCCVC_lc_C5_b' can't wrap, and was clipped —
+            # but "group (profile check)", one per line.
+            def _say(code):
+                try:
+                    p=self.parse_verificationcode(code)
+                    return '‘{}’ ({} {})'.format(p['group'],p['profile'],p['check'])
+                except Exception:
+                    return str(code)
             NotifyUser(_("Removing {items} from ‘{glyph}’ to make room for {new}{text}"
-                        ).format(items=conflicts,glyph=glyph,new=item,text=text))
+                        ).format(items='\n'+'\n'.join(_say(c) for c in conflicts)+'\n',
+                                 glyph=glyph,new=_say(item),text=text))
         for i in conflicts:
             self.remove_item_from_glyph(i)
         return recurring_conflicts

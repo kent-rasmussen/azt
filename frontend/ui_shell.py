@@ -1394,23 +1394,50 @@ class StatusFrame(ui.Frame):
                 profiles+=[p for p in adhoc[ps] if p not in profiles]
         except Exception as e:
             log.info("no ad hoc profiles to offer: %s",e)
+        allps=(self._all_ps_applies()
+               and getattr(self.program,'sorting_all_ps',False))
+        pss=[ps]
+        if allps: # every category's profiles, counts summed (Kent 2026-12-02)
+            pss=list(getattr(self.program.slices,'_profiles',{}) or [ps])
+            for _ps in pss:
+                profiles+=[p for p in self.program.slices.profiles(_ps)
+                           if p not in profiles]
         out=[]
         for p in dict.fromkeys(profiles):
-            n=counts.get((p,ps))
+            ns=[counts.get((p,_ps)) for _ps in pss]
+            ns=[n for n in ns if n is not None]
+            n=sum(ns) if ns else None
             out.append({'code':p,
                         'name':f"{p} ({n})" if n is not None else str(p)})
         return out
 
+    def _all_ps_applies(self):
+        """'All' (every category pooled) exists for segmental sorting only:
+        tone frames are category-bound, and syllable sorting has no ps."""
+        return self.program.params.cvt() in ('C','V')
+
     def psvalue(self):
+        if (self._all_ps_applies()
+                and getattr(self.program,'sorting_all_ps',False)):
+            # "Looking at … all words" (Kent 2026-12-02: "just 'all' works better
+            # in the prose")
+            # TRANSLATORS: in "Looking at <profile> all words": every grammatical category
+            return _("all")
         return self.program.slices.ps() or _("<no grammatical category>")
 
     def psoptions(self):
-        """Lexical categories, as the old `getps` window offered them."""
+        """Lexical categories, as the old `getps` window offered them — and, for
+        C/V sorting, "All" (Kent 2026-12-02: "There is NO 'All' in that list";
+        it had been added only to the old getps dialog, not this chooser)."""
         pss=list(self.program.db.pss)
         extra=getattr(self.program.settings,'additionalps',None)
         if extra:
             pss+=[p for p in extra if p not in pss]
-        return [{'code':p,'name':p} for p in pss]
+        out=[{'code':p,'name':p} for p in pss]
+        if self._all_ps_applies(): # first in the list (Kent 2026-12-02)
+            out.insert(0,{'code':self.program.settings.ALL_PS,
+                          'name':_("All grammatical categories")})
+        return out
 
     def sliceline(self):
         # TWO FIELDS, ONE SENTENCE. Both `prosefield`s share this frame so
@@ -2216,6 +2243,9 @@ class StatusFrame(ui.Frame):
         ui.Label(titleframe, text=_('Progress for'), font='title',
                 row=0,column=1,sticky='nwe',padx=10)
         pstext=self.ps
+        if (self.program.params.cvt() in ('C','V')
+                and getattr(self.program,'sorting_all_ps',False)):
+            pstext=_("all") # "Progress for all", as the prose (Kent 2026-12-02)
         if not self.mainrelief:
             lps=ui.Label(titleframe,text=pstext,anchor='c',font='title')
         else:
@@ -2281,15 +2311,37 @@ class StatusFrame(ui.Frame):
                             r=self.glyphscroll.content.nrows())
                             # r=len(self.glyphscroll.content.winfo_children()))
         l=ui.Label(f, text=glyph, font='read', width=3, c=0, sticky="EW")
+        # LEFT-ALIGNED ROWS (Kent 2026-12-02: the letter rows sat centred in the
+        # space beside their letter, each at a different x). Column 1 takes the
+        # row's spare width, so the button frame's sticky W puts it flush left.
+        f.grid_columnconfigure(1, weight=1)
         fn=lambda x=glyph:self.program.task.makewindow(x)
         bf=SortGlyphGroupButtonFrame(f, self.program.task,
                                     group=glyph,
                                     on_select=fn,
+                                    joinable=True, # drag a letter onto another
                                     column=1, sticky="W")
+        bf.on_glyph_board=self # its drop joins letters here (_board_join)
         if not bf.hasexample:
             log.info(f"deleting empty button for '{glyph}'")
             l.destroy()
             bf.destroy()
+    def board_join_repair(self, keep, gone):
+        """After a drag-join on this Letters page: drop `gone`'s row and rebuild
+        `keep`'s (its groups now include `gone`'s)."""
+        for g in (gone, keep):
+            row=self.glyphbuttons.pop(g, None)
+            if row is not None:
+                try:
+                    row.destroy()
+                except Exception as e:
+                    log.info("letters page: couldn't remove row %s: %s", g, e)
+        if keep in set(self.program.alphabet.glyphs()):
+            self.makeglyphbutton(keep)
+        try:
+            self.glyphscroll.reflow()
+        except Exception as e:
+            log.info("letters page reflow after join failed: %s", e)
     def makeglyphtable(self):
         self.glyphscroll=ui.ScrollingFrame(self.leaderboard,row=1,column=0)
         self.glyphbuttons={}
@@ -2752,8 +2804,42 @@ class StatusFrame(ui.Frame):
         # Only profiles with actual DATA (confirmed/affirmed) — db.ps_profiles is
         # built from the plain …-x-cvprofile and now excludes empty/Invalid. Words
         # with no profile yet contribute no row (no empty/no-data rows).
-        confirmed=self.program.db.ps_profiles.get(ps,set())
-        allprofiles=[p for p in self.program.slices.profiles() if p in confirmed]
+        # ALL CATEGORIES TOGETHER (Kent 2026-12-02: "build the combined table now").
+        # Segmental sorting with "All" pools every ps, so the table does too: one
+        # row per profile with words in ANY category; a cell's groups are the union
+        # over categories, verified only where every category holding the group has
+        # it verified — the pools' own rule (pools.groups/done/tosort), so the table
+        # and the sort agree. statusrows stands in for status[cvt][ps] below.
+        allps=(cvt in ('C','V') and getattr(self.program,'sorting_all_ps',False))
+        if allps:
+            from backend.core import pools as _pools
+            sdict=self.program.status.get(cvt,{}) if hasattr(
+                                    self.program.status,'get') else {}
+            pss=[p for p,v in sdict.items() if isinstance(v,dict)]
+            _byprof={}
+            for _ps in pss:
+                for _prof,_chks in sdict[_ps].items():
+                    if not isinstance(_chks,dict):
+                        continue
+                    for _c,_n in _chks.items():
+                        if isinstance(_n,dict):
+                            _byprof.setdefault(_prof,{}).setdefault(_c,[]).append(_n)
+            statusrows={_prof:{_c:{'groups':_pools.groups(_ns),
+                                   'done':_pools.done(_ns),
+                                   'tosort':_pools.tosort(_ns),
+                                   '_nodes':_ns}
+                              for _c,_ns in _chks.items()}
+                        for _prof,_chks in _byprof.items()}
+            confirmed=set().union(*(self.program.db.ps_profiles.get(p,set())
+                                    for p in pss)) if pss else set()
+            allprofiles=sorted({p for _ps in pss
+                                for p in self.program.slices.profiles(_ps)
+                                if p in confirmed})
+        else:
+            pss=[ps]
+            statusrows=self.program.status[cvt][ps]
+            confirmed=self.program.db.ps_profiles.get(ps,set())
+            allprofiles=[p for p in self.program.slices.profiles() if p in confirmed]
         profiles=[i for i in allprofiles if len(i)<=max_visible_profile_length] #just sort here
         if skipped:=set(allprofiles)-set(profiles):
             log.error(f"Skipped insanely long profiles: {skipped}")
@@ -2765,6 +2851,12 @@ class StatusFrame(ui.Frame):
         except KeyError:
             frames=list()
         allchecks=self.program.status.allcheckswdata()
+        if allps: # columns from every category, not the page's alone
+            allchecks=list(allchecks)+self.program.status._drop_foreign(
+                                      [c for chks in statusrows.values()
+                                       for c in chks
+                                       if any(n.get('groups') or n.get('done')
+                                              for n in chks[c]['_nodes'])])
         self.checks=list(dict.fromkeys(allchecks)) #could unsort slices priority
         # log.info("allchecks dicted: {}".format(allchecks))
         # The syllable-PREP checks (#C/C#/syls, sometimes stored with a '-slice'
@@ -2786,7 +2878,8 @@ class StatusFrame(ui.Frame):
         # replacing number-of-C/V-then-length; ties by length, then A–Z.
         def nwords(p):
             try:
-                return int(self.program.slices.get((p,ps),0) or 0)
+                return sum(int(self.program.slices.get((p,_ps),0) or 0)
+                           for _ps in pss)
             except (TypeError,ValueError):
                 return 0
         profiles.sort(key=lambda x:(-nwords(x),len(x),x))
@@ -2814,17 +2907,16 @@ class StatusFrame(ui.Frame):
             h.bind('<ButtonRelease-1>', refresh)
             htip=_("Refresh table, \nsave settings")
             th=ui.ToolTip(h,htip)
-        r=list(self.program.status[cvt][ps])
+        r=list(statusrows)
         # log.info("Table rows possible: {}".format(r))
         # log.info("Table columns possible: {}".format(allchecks))
         # log.info("toneframes possible: {}".format(frames))
         for profile in self.profiles: #keep this for later updates
             column=0
-            if profile in ['colheader','next']+list(self.program.status[cvt][
-                                                            ps].keys()):
+            if profile in ['colheader','next']+list(statusrows.keys()):
                 """header first"""
-                if profile in self.program.status[cvt][ps]:
-                    node=self.program.status[cvt][ps][profile]
+                if profile in statusrows:
+                    node=statusrows[profile]
                     # No empty rows, ever: skip a profile with no real data (only
                     # NA / to-sort placeholders → blank cells). Once it has a real
                     # group it shows. (Matches longstanding segment behaviour.)
@@ -2841,7 +2933,12 @@ class StatusFrame(ui.Frame):
                     # NAMES inside the cells, which is a different question.
                     t=profile
                     try:
-                        t+=(f" ({len(self.program.profiles.profilesbysense[ps][profile])})")
+                        _pbs=self.program.profiles.profilesbysense
+                        _n=[len(_pbs[_ps][profile]) for _ps in pss
+                            if profile in (_pbs.get(_ps) or {})]
+                        if not _n:
+                            raise KeyError(profile)
+                        t+=(f" ({sum(_n)})")
                     except (KeyError,TypeError) as e:
                         # A profile with no sense list yet: show the bare
                         # name rather than losing the row.
@@ -2892,11 +2989,13 @@ class StatusFrame(ui.Frame):
                                         self.program.ui_settings.getcvt)
                     elif profile == 'next':
                         continue
-                    elif check in self.program.status.checks(cvt=cvt,ps=ps,
-                                                            profile=profile):
-                        node=self.program.status.node(cvt=cvt,ps=ps,
+                    elif (check in statusrows.get(profile,{}) if allps else
+                            check in self.program.status.checks(cvt=cvt,ps=ps,
+                                                            profile=profile)):
+                        node=(statusrows[profile][check] if allps else
+                              self.program.status.node(cvt=cvt,ps=ps,
                                                         profile=profile,
-                                                        check=check)
+                                                        check=check))
                         if len(node['done']) > len(node['groups']):
                             ungroups+=1
                         #At this point, these should be there
@@ -2923,8 +3022,10 @@ class StatusFrame(ui.Frame):
                         pend=None
                         if total and not nunverified:
                             try:
-                                pend=self.program.status.pending_distinctions(
-                                    cvt=cvt,ps=ps,profile=profile,check=check)
+                                pend=(_pools.pending_distinctions(node['_nodes'])
+                                      if allps else
+                                      self.program.status.pending_distinctions(
+                                      cvt=cvt,ps=ps,profile=profile,check=check))
                             except Exception:
                                 pend=None
                         if (not totalnum and
@@ -5379,7 +5480,8 @@ class Settings(object):
         else:
             pss=self.program.db.pss
         # "All": every ps sorts together (segmental sorting; tone stays by ps)
-        pss=list(pss)+[(self.program.settings.ALL_PS,_("All"))]
+        if self.program.params.cvt() in ('C','V'): # C/V only, first (Kent 2026-12-02)
+            pss=[(self.program.settings.ALL_PS,_("All"))]+list(pss)
         _option_dialog(self.dialogparent(),
                        title=_('Select Lexical Category'),
                        text=_('What lexical category do you '

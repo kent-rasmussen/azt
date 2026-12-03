@@ -215,7 +215,16 @@ class PoolNode(dict):
             for n in self.nodes:
                 out += [g for g in (n.get('recorded') or []) if g not in out]
             return out
-        return self.home[key]
+        # Other keys are the page's own (home) — but __contains__ answers for ANY
+        # member, so `key in pool` could be True while home lacks it, and the read
+        # then raised KeyError (Kent 2026-12-01: status.last → KeyError 'last' on a
+        # pooled sort). Home first, then the first member that has it.
+        if key in self.home:
+            return self.home[key]
+        for n in self.nodes:
+            if key in n:
+                return n[key]
+        raise KeyError(key)
 
     def __setitem__(self, key, value):
         if key == 'groups':

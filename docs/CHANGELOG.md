@@ -19,6 +19,74 @@
 - ?check on bug with getprofile in reports bringing up taskchooser; fixed in other tasks, but not reports?
 - make showoriginalorthographyinreports a UI switch
 
+# Version 1.15.64 (2026-12-01)
+
+Confirmed by Kent (2026-12-01):
+
+- **The letter step no longer stalls 12–17 s on every lap.** Checking each letter member for words
+  repeated work the item refresh had just done, scanning the lexicon/pool per member; it now skips
+  members the refresh already found. Pool lookups for letter items are cached and indexed too.
+  Each lap logs "renew letter items: refresh …, prune …, kick …".
+
+# Version 1.15.63 (2026-12-01)
+
+Confirmed by Kent (2026-12-01):
+
+- **Verified groups no longer come back after a join.** Pooled final-consonant sorting includes
+  long words whose last consonant is C7 or C8; the status rebuild didn't accept checks past C6, so
+  those words' verification was never read back from LIFT, and every group with such a word (here
+  d, n, t) read unverified after each join. Any Cn/Vn is now a check.
+
+Awaiting verification:
+- Webview: after naming letters, the update of group names and forms never ran — the wait showed
+  "<generator object …>" and the flow cycled through blank pages. Its wait-and-work call took its
+  two arguments in the opposite order from tkinter's and every caller's.
+- Segmental sorting: the grammatical-category chooser offers "All grammatical categories" (it
+  was only in an older dialog), the status line says so when chosen, and it is the default until a
+  category is chosen. Tone keeps its categories and doesn't offer it. With All, the board reads
+  "Progress for all" and its table combines every category: one row per profile (word counts
+  summed), each cell's groups merged, verified only where every category holding a group has it
+  verified.
+- Messages window (webview): the list fills the window instead of a ~1/7-wide column in its
+  middle, long item codes wrap instead of being cut off, and messages rewrap when the window is
+  resized.
+- Webview checkboxes show their setting: every box started empty whatever it held (the Digraphs
+  and Trigraphs page showed every digraph off while all were on), and they now follow changes to
+  it. A box's on/off values are honoured as in tkinter.
+- Letters page: each letter's row is left-aligned beside its letter, not centred.
+- Webview: dragging near the top or bottom edge of a scrolling list scrolls it, so a drop target
+  below (or above) the visible part can be reached.
+- A letter that becomes unverified (a group moved in or out) keeps its "different from" pairs
+  with other letters, so they aren't all asked again; letters can still be joined later. Sort
+  groups are unchanged (a group losing verification still loses its pairs).
+- Letters page: drag one letter onto another to join them (the dropped-on letter keeps its name),
+  to recover a join missed earlier. The kept letter becomes unverified, pairs naming the removed
+  letter go, and the board redraws both rows. Conflicting groups refuse the join as before.
+- Webview verify page: less jumping while the rest of the words load. Columns keep equal widths
+  until the list is whole, then size to their words once (a longer word no longer pushes its
+  neighbours sideways each batch); each picture's square is reserved before it loads, so rows no
+  longer grow when pictures arrive. The reserved square applies to every square-fitted picture.
+- Pooled naming: naming a letter no longer sends you back to distinguish its groups. A pooled
+  "different" pair is stored in every profile of the pool, but a rename updated it only in the
+  renamed group's own profile, so the pool read the renamed group as never compared. Renames now
+  carry the pairs through the whole pool.
+- Alphabet chart (webview): reordering letters by drag-and-drop no longer fails with
+  "'Root' object has no attribute 'getvar'"; the drop reads its own variable.
+- Webview: moving from one sort/verify/join page to the next no longer flashes the task window in
+  between (closing a page revealed it, and the next page hid it again ~20 ms later).
+- Pooled edge verify pages (initial/final consonant or vowel): right-click the title,
+  instructions or OK → "All of these are vowel final" (or the like) marks the whole group at once,
+  as the per-word item does for one word, and ends the page.
+- With All, the profile chooser lists every category's profiles (counts summed), and choosing
+  (or clicking) a profile that only another category has follows it there instead of being refused.
+- Identical-spelling sets: a write no longer reaches the set's members in other grammatical
+  categories unless sorting all categories together.
+- Letter pages: a group's example comes from its own category (a Verb row showed a Noun word).
+- Pooled: finishing a location no longer picks the same location as "next" (it did when one
+  profile's own record still read unfinished), which restarted it every ~10 s.
+- Long verify pages are measured to fit once, when complete, instead of every few seconds while
+  they fill (webview; the page re-laid itself 30–40 times on a big list).
+
 # Version 1.15.62 (2026-12-01)
 
 Confirmed by Kent (2026-12-01):
@@ -53,6 +121,12 @@ Awaiting verification:
   in the same session dropped what it couldn't read ('cowrea' → 'cærea', losing 'ʷ'). And the
   form update never drops a character it can't classify any more; it leaves the form unchanged
   and logs "DIAG-formconform UNKNOWN".
+- Reverify group (menu) while a join or verify page is open no longer lets the old page carry on
+  into the new one (its next pair's buttons landed down the side of the new page).
+- Big verify/sort row pictures that are very wide (e.g. 'lance') are scaled by width, so the row's
+  text no longer wraps one letter per line.
+- Leaving a sort page redraws the status table only when pooled work gave a profile its first row
+  (a full redraw took 30+ s).
 - Letters holding only one group are marked verified all at once, instead of one per ~7s restart
   with a blank page between (22 letters took ~2.5 minutes).
 

@@ -49,11 +49,12 @@ class Categories:
             return None
         return locations.check_location(profile or self.program.slices.profile(),
                                         check or self.program.params.check())
-    def pool_ps(self):
-        """pools.ALL when all ps sort together, else the current ps."""
+    def pool_ps(self,ps=None):
+        """pools.ALL when all ps sort together, else `ps` (an item's own, e.g. a
+        letter-page row's) or the current ps."""
         from backend.core import pools
         return (pools.ALL if getattr(self.program,'sorting_all_ps',False)
-                else self.program.slices.ps())
+                else (ps or self.program.slices.ps()))
     def word_slot(self,sense,check,profile):
         """(check, profile) to read/write for `sense`: the page's, unless sorting pooled — then the
         check that sorts the pool's location in the word's OWN confirmed profile (CVCVC's C3 for C#)."""
@@ -67,20 +68,21 @@ class Categories:
                      loc,getattr(sense,'id','?'),own,check,profile)
             return check,profile
         return mine[0],own
-    def pool_members(self,check=None,profile=None):
-        """[(ps, profile, check)] of the pool the page sorts; [] when not pooled."""
+    def pool_members(self,check=None,profile=None,ps=None):
+        """[(ps, profile, check)] of the pool the page sorts; [] when not pooled. `ps`: the
+        pool's category when it isn't the page's (a letter-page row from another ps)."""
         loc=self.pooled_location(check,profile)
         if not loc:
             return []
         from backend.core import pools
         bysense=getattr(self.program.slices,'_profilesbysense',None)
         if bysense is None: #no slice data: only what status has seen
-            return pools.members(self.program.status,self.cvt,loc,ps=self.pool_ps())
-        return pools.members_from_profiles(bysense,loc,ps=self.pool_ps())
-    def pool_senses_in_group(self,group,check=None,profile=None):
+            return pools.members(self.program.status,self.cvt,loc,ps=self.pool_ps(ps))
+        return pools.members_from_profiles(bysense,loc,ps=self.pool_ps(ps))
+    def pool_senses_in_group(self,group,check=None,profile=None,ps=None):
         """Senses in `group` across the pool, each by its own check, within its own slice; None when
         not pooled (callers then use their slice as before)."""
-        members=self.pool_members(check,profile)
+        members=self.pool_members(check,profile,ps)
         if not members:
             return None
         # Each member's OWN slice, not inslice(getsensesingroup(...)): that scanned the whole lexicon
@@ -441,6 +443,68 @@ class Categories:
             v.remove(x)
             v.append(y)
             self.program.status.verified(g=v,**kwargs)
+    def _pooled_done_snapshot(self,check,profile):
+        """Verified pool groups right now (pooled only; else None)."""
+        if not self.pool_members(check,profile):
+            return None
+        try:
+            return set(self.program.status.node(check=check,profile=profile)['done'])
+        except Exception:
+            return None
+    def _log_lost_verification(self,before,check,profile,x,y):
+        """DIAG (Kent 2026-12-01: "I join two groups, and am immediately asked to
+        verify some unrelated group"). The reload after a join rebuilds 'done'
+        from LIFT codes; a group verified before it and not after has a word
+        WITHOUT its code. Name those words, per member, so the cause shows."""
+        if not before:
+            return
+        try:
+            after=set(self.program.status.node(check=check,profile=profile)['done'])
+        except Exception as e:
+            log.info("lost-verification check skipped: %s",e)
+            return
+        lost=sorted(before-after-{x,y})
+        if not lost:
+            return
+        vftype=self.verification_ftype(check)
+        ftype=self.program.params.ftype()
+        dbidx=getattr(self.program.db,'sensesbyps_profile',{})
+        st=self.program.status
+        try: # what the rebuild itself computes, right now
+            lift_done=self.program.db.verified_groups_by_ps_profile(ftype)
+        except Exception as e:
+            lift_done={}
+            log.info("lost-verification: verified_groups unavailable: %s",e)
+        for g in lost:
+            missing=[]
+            nodes=[] # members whose STORED node has g but not as done
+            for ps,p,c in self.pool_members(check,profile):
+                code=self.verificationcode(check=c,group=g)
+                for s in self.program.slices.senses(ps=ps,profile=p):
+                    if (self.getitemgroup(s,c)==g
+                            and code not in s.verificationtextvalue(p,vftype)):
+                        missing.append((p,c,getattr(s,'id','?'),
+                                        s.cvprofilevalue(ftype)))
+                try:
+                    n=st.node(cvt=self.cvt,ps=ps,profile=p,check=c,_member=True)
+                except Exception:
+                    continue
+                if g in (n.get('groups') or []) and g not in (n.get('done') or []):
+                    # the index status is rebuilt from, read the way it reads it
+                    # (lift.verified_groups_by_ps_profile: params.ftype())
+                    idx=[s for s in (dbidx.get(ps,{}).get(p) or [])
+                         if self.getitemgroup(s,c)==g]
+                    bad=[(getattr(s,'id','?'),s.verificationtextvalue(p,ftype))
+                         for s in idx if code not in s.verificationtextvalue(p,ftype)]
+                    says=g in (lift_done.get(ps,{}).get(p,{}).get(c) or ())
+                    nodes.append((p,c,len(idx),bad[:5],
+                                  'LIFT says VERIFIED' if says else 'LIFT says unverified'))
+            log.error("DIAG-lost-verification: joining %s→%s unverified %r; words in it "
+                      "without the code (profile, check, id, own profile): %s | member "
+                      "nodes holding it unverified (profile, check, n in db index, "
+                      "code-less there (id, its codes)): %s",
+                      x,y,g,missing[:15] or 'none found in the slices',
+                      nodes[:8] or 'none')
     def updatebygroupsense(self,x,y,updateforms=False,updatestatus=True):
         """Generator: moves all senses from group x to group y.
         Yields 0-100 progress. Post-work (reloadstatusdata, distinguish
@@ -473,7 +537,9 @@ class Categories:
                                 **kwargs)
             yield i * 50 // n  # 0-50 for marksortgroup phase
         if updatestatus:
+            _before=self._pooled_done_snapshot(check,profile)
             yield from self.program.settings.reloadstatusdata() # 0-100 mapped to ~50 already
+            self._log_lost_verification(_before,check,profile,x,y)
             # The reload clears every group's 'done' and restores it only for
             # segmental checks, so each profile rename un-verified every
             # syllable profile group in every class (Kent 2026-11-12: "why am

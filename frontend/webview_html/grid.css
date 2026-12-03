@@ -574,7 +574,7 @@ html, body {
        than it later drew (Kent, 2026-09-15).
        `min-width: 0` is what lets it happen at all: a grid item's automatic
        minimum is its min-content size, so without this a long word keeps
-       the column wide no matter what the max-width says. */
+       the column wide no matter what the max-width says.
        `--demandcap` rather than `92vw` directly: it IS 92vw while the page
        is being read, and 92% of the SCREEN while the page is being measured.
        See "The caps, and why they are variables" above — using the window's
@@ -584,6 +584,15 @@ html, body {
     max-width: min(var(--demandcap, 92vw), 100%);
     min-width: 0;
     overflow-wrap: break-word;
+}
+
+/* THE MESSAGES WINDOW BREAKS ANY TOKEN (status_window.add; Kent 2026-12-02).
+   `break-word` above breaks a word only after it has already set the cell's
+   minimum, so an item code like Noun_CCVCCCVC_lc_C5_b was clipped at the edge
+   of the column. `anywhere` lowers the minimum too. Scoped: elsewhere a long
+   word should still widen its column. */
+.wv-message {
+    overflow-wrap: anywhere;
 }
 
 /* NEWLINES IN A MESSAGE ARE THE AUTHOR'S, AND HTML THROWS THEM AWAY.

@@ -9,7 +9,7 @@
 # __main__. Defined after that import, it was still unset, so the first-run venv
 # relaunch — the one producer where a failure is hardest to diagnose — recorded
 # `'version': None` (observed on a fresh clone, 2026-09-01).
-__version__='1.15.62' #This is a string...
+__version__='1.15.64' #This is a string...
 # `--help` BEFORE ANYTHING ELSE, and that position is the point: asking a
 # program what its switches are must not build a venv, install packages or
 # trip the duplicate gate, and must work on a machine where the dependencies
@@ -219,9 +219,13 @@ class App:
         return True if v is None else bool(v)
     @property
     def sorting_all_ps(self):
-        """All ps sort together (the ps chooser's "All"); settings 'sortallps'."""
+        """All ps sort together (the ps chooser's "All"); settings 'sortallps'.
+        UNSET = ALL (Kent 2026-11-24, restated 2026-12-02: segments "should
+        [show All], and default to it"); choosing a category stores False. Tone
+        never pools, so this only matters for C/V."""
         s=self.__dict__.get('settings')
-        return bool(getattr(s,'sortallps',False)) if s is not None else False
+        v=getattr(s,'sortallps',None) if s is not None else None
+        return True if v is None else bool(v)
     def handle_exception(self, exc_type, exc_value, exc_traceback):
         if issubclass(exc_type, KeyboardInterrupt): #ignore Ctrl-C
             sys.__excepthook__(exc_type, exc_value, exc_traceback)

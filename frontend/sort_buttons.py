@@ -743,6 +743,10 @@ class _GroupButtonFrame(object):
         presented to sort dropped here chooses this group — exactly a click
         (selectnsortnext). The presented item closes AFTER the drop returns, as
         the source's dnd_end still runs on it."""
+        board=getattr(self,'on_glyph_board',None)
+        if board is not None and not getattr(source,'drag_to_sort',False):
+            self._board_join(board,getattr(source,'joingroup',None))
+            return
         if getattr(source,'drag_to_sort',False):
             if not self._word_waiting():
                 log.info("drag-sort onto %s with no word waiting; ignored",self.group)
@@ -776,6 +780,36 @@ class _GroupButtonFrame(object):
         self.task.join_groups([other,self.group],
                               macrosort=self._page_macrosort(),
                               keep=self.group, on_done=repair)
+    def _board_join(self, board, other):
+        """Drag letter `other` onto this letter on the Consonant/Vowel Letters
+        page: `other`'s groups join this letter (Kent 2026-12-02: "our best
+        recovery for missing a join earlier"). No sort flow runs there, so this
+        does what the letter page's join does — the membership move — plus what
+        that flow would do next: this letter is unverified (it has new groups),
+        and pairs naming `other` go, since `other` is no longer a letter. The
+        groups keep their own names until the letter step next renames them to
+        this letter (update annotations), as after any letter join."""
+        if not other or other==self.group:
+            return
+        a=self.program.alphabet
+        log.info("Letters page drag-join: %s onto %s",other,self.group)
+        a.join_glyphs(other,self.group)
+        if a.glyph_members().get(other):
+            log.info("letters page join %s→%s refused (conflict); nothing changed",
+                     other,self.group)
+            return
+        try:
+            a.mark_glyph_not_done(self.group)
+        except Exception as e:
+            log.info("letters page join: couldn't unverify %s: %s",self.group,e)
+        for c in ('C','V'):
+            try:
+                a.undistinguish_any_with(other,cvt=c)
+            except Exception as e:
+                log.info("letters page join: pairs with %s kept (%s): %s",other,c,e)
+        a.save_settings()
+        keep=self.group
+        board.after(10,lambda: board.board_join_repair(keep,other))
     def _page_macrosort(self):
         """Is this group on a macrosort page? The page's SortButtonFrame knows;
         a word button's parent is only the inner frame that holds the buttons.

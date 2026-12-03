@@ -102,16 +102,32 @@ class SortPresenter(PresenterBase):
             finally:
                 self._preload_q.task_done()
 
+    # A row picture is scaled to a fixed HEIGHT; a very wide one (a lance, a
+    # horizon) then came out ~25× as wide, and the row's text wrapped to one
+    # letter per line beside it (Kent 2026-12-01). Past this aspect ratio, scale
+    # to a WIDTH of pixels×_MAX_ASPECT instead.
+    _MAX_ASPECT=3
+    def _fit_key(self, img, key):
+        scale,pixels,scaleto=key
+        try:
+            w,h=img.base_img.width,img.base_img.height
+        except Exception:
+            return key
+        if scaleto=='height' and h and w>h*self._MAX_ASPECT:
+            return (scale,pixels*self._MAX_ASPECT,'width')
+        return key
+
     def _preload_one(self, iuri, key):
         with self._preload_lock:
             img=self.theme.image_cache.get(iuri)
             if img is not None and getattr(img,'base_img',None) \
-                    and getattr(img,'_scaled_key',None)==key:
+                    and getattr(img,'_scaled_key',None)==self._fit_key(img,key):
                 return # already decoded+resized at this size
         # Decode + resize with NO Tk call (compile_now=False, then prepare()).
         img=ui.Image(iuri, compile_now=False)
         if not getattr(img,'base_img',None):
             return # failed to open; main thread will log if it retries
+        key=self._fit_key(img,key)
         scale,pixels,scaleto=key
         img.prepare(scale, pixels=pixels, scaleto=scaleto)
         img._scaled_key=key
@@ -298,7 +314,7 @@ class SortPresenter(PresenterBase):
                 # per (image, zoom) and hand the same object to every button. Keyed
                 # by theme scale + this fixed 65px/height target; rebuilt only if
                 # the zoom changes. (Tk shares one pixmap across many widgets.)
-                key=(self.theme.scale,65,'height')
+                key=self._fit_key(img,(self.theme.scale,65,'height'))
                 prepared=getattr(img,'_scaled_key',None)==key
                 if prepared and getattr(img,'scaled',None) is not None:
                     self._n_built+=1
@@ -312,7 +328,7 @@ class SortPresenter(PresenterBase):
                     self._compile_t+=time.perf_counter()-_c
                     self._n_compiled+=1
                     return img.scaled
-                img.scale(self.theme.scale, pixels=65, scaleto='height')
+                img.scale(key[0], pixels=key[1], scaleto=key[2])
                 img._scaled_key=key
                 self._n_scaled+=1
                 return img.scaled
@@ -436,7 +452,9 @@ class SortPresenter(PresenterBase):
         img = getattr(sense, 'image', None)
         if img:
             try:
-                img.scale(l.theme.scale, pixels=65, scaleto='height')
+                _k = self._fit_key(img, (l.theme.scale, 65, 'height'))
+                img.scale(_k[0], pixels=_k[1], scaleto=_k[2])
+                img._scaled_key = _k
                 scaled = getattr(img, 'scaled', None)
             except Exception as e:
                 log.info(f"Couldn't scale image for {sense.id}: {e}")
@@ -651,6 +669,31 @@ class SortPresenter(PresenterBase):
                     self.attach_context_menu(w, items)
         except Exception as e:
             log.info("group-rename menu skipped: %s", e)
+
+    def attach_group_edge_escape(self, widgets, task, group, on_applied=None):
+        """Pooled EDGE pages (initial/final consonant or vowel): right-click the
+        title, instructions or OK → "All of these are vowel final" — the per-word
+        item ('vowel final', Sort.not_profile_label) for the whole group: each word's
+        edge value is flipped (back to unverified on the syllable page) and its
+        profile cleared (Kent 2026-12-02: mark the whole group in the wrong
+        category, rather than move it to another profile). Then the page ends."""
+        try:
+            if getattr(task,'cvt',None) not in ('C','V') or not task.pooled_edge():
+                return
+            what=task.not_profile_label()
+            def apply():
+                words=list(getattr(task,'currentsortitems',None) or [])
+                log.info("group edge escape on %r: %d word(s) → %s",group,
+                         len(words),what)
+                task.unverify_profiles(words)
+                if on_applied:
+                    on_applied()
+            items=[(_("All of these are {what}").format(what=what), apply)]
+            for w in widgets:
+                if w is not None:
+                    self.attach_context_menu(w, items)
+        except Exception as e:
+            log.info("group edge escape menu skipped: %s", e)
 
     def ask_group_rename(self, parent, task, group, on_renamed=None):
         """'These words aren't {group}…' — page 1. The same chooser
@@ -1071,7 +1114,10 @@ class SortPresenter(PresenterBase):
                     verifycanary.destroy()
                 self.attach_group_rename([titlelabel, i, okbutton], runwindow,
                             sort_obj, group, on_renamed=_renamed)
+                self.attach_group_edge_escape([titlelabel, i, okbutton],
+                            sort_obj, group, on_applied=_renamed)
                 _r=time.perf_counter()
+                ui.release_columns(buttonframe.content, bc) # one recalculation
                 buttonframe.resume_configure() # one reflow now the list is whole
                 self._reflow_t+=time.perf_counter()-_r
                 # cached images ≈ live scaled pixmaps we're holding (a
@@ -1221,12 +1267,24 @@ class SortPresenter(PresenterBase):
                 # says so meanwhile.
                 if runwindow.exitFlag.istrue():
                     return
+                # One window fit when the page is whole, not one per batch (webview;
+                # no-op on tkinter). Resumed in _grid_ok's caller paths below.
+                try:
+                    ui.suspend_refit(runwindow)
+                except Exception as e:
+                    log.info("suspend_refit skipped: %s", e)
+                # Columns fixed while words stream in, so a longer word doesn't
+                # shove its neighbours sideways; sized to content once, in
+                # _grid_ok (Kent 2026-12-02). webview only; no-op on tkinter.
+                ui.hold_columns(buttonframe.content, bc)
                 first=min(reveal,ntotal)
                 if not _place_range(0,first):
+                    _resume_fit()
                     return
                 _wrap_rows()
                 if first>=ntotal:
                     _grid_ok() # OK button + single resume_configure reflow + timing log
+                    _resume_fit()
                     _reveal()
                     return
                 # tk: let the scroll region cover what's placed so far (O(n), once per
@@ -1241,6 +1299,11 @@ class SortPresenter(PresenterBase):
                          "streaming the rest", first, ntotal,
                          time.perf_counter()-_t0)
                 runwindow.after(1, lambda: _stream(first, loading))
+            def _resume_fit():
+                try:
+                    ui.resume_refit(runwindow, 'verify page complete')
+                except Exception as e:
+                    log.info("resume_refit skipped: %s", e)
             def _stream(start, loading):
                 # VIRTUALIZE (1.3.32, tk) is NOT run on a streamed page: it resets
                 # the view to the top (yview_moveto(0)), which would yank a user who
@@ -1248,9 +1311,11 @@ class SortPresenter(PresenterBase):
                 if not _page_alive():
                     log.info("verify stream stopped at %d/%d (page ended)",
                              start, ntotal)
+                    _resume_fit() # don't leave the (reused) window's fits held
                     return
                 end=min(start+STREAM_CHUNK, ntotal)
                 if not _place_range(start,end):
+                    _resume_fit()
                     return
                 if end<ntotal:
                     buttonframe.resume_configure(); buttonframe.suspend_configure()
@@ -1261,6 +1326,7 @@ class SortPresenter(PresenterBase):
                 except Exception:
                     pass
                 _grid_ok()
+                _resume_fit()
             def _reveal():
                 if runwindow.iswaiting():
                     _wd=time.perf_counter() # DIAG (1.3.30): waitdone()'s full update()

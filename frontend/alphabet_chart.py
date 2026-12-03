@@ -211,6 +211,9 @@ class OrderAlphabetUI(ui.Window):
                     text=glyph,
                     draggable=True,c=1)
         l.dragged_to=ui.IntVar(name=glyph)
+        if not hasattr(self,'_dragvars'):
+            self._dragvars={}
+        self._dragvars[glyph]=l.dragged_to # read in update_order (any backend)
         l.dragged_to.trace_add('write', self.update_order)
         return l
     def make_frame_and_droppable(self):
@@ -241,7 +244,10 @@ class OrderAlphabetUI(ui.Window):
         self.make_frame_and_droppable() #one more, for the end
     def update_order(self,glyph,index,mode):
         """Figure out what to do with glyphs pushed to the end"""
-        index_dest=self._root().getvar(name=glyph)-1 #be inclusive
+        # The variable itself, not root.getvar(name): webview's Root has no Tcl
+        # variable table (AttributeError on a drop, Kent 2026-12-03). The trace
+        # passes the variable's name, which is the glyph.
+        index_dest=int(self._dragvars[glyph].get())-1 #be inclusive
         index_orig=self.order.index(glyph)
         # pull from the max first, put to the min first.
         if index_orig>index_dest: #moving down/left

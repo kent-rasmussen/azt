@@ -124,13 +124,15 @@ class ExampleDict(dict):
                 f"{check} {group})")
             return []
         return list(set(senses)&set(sensesinslice))
-    def _pooled_senses(self,group,check,profile=None):
+    def _pooled_senses(self,group,check,profile=None,ps=None):
         """The group's senses across the pool when sorting pooled (each by its own check —
-        Categories.pool_senses_in_group), else None: examples and counts then cover the pool."""
+        Categories.pool_senses_in_group), else None: examples and counts then cover the pool.
+        `ps`: the item's own category (a letter page mixes them: a Verb row showed a Noun
+        example, Kent 2026-12-02)."""
         task=getattr(self.program,'task',None)
         if task is None or not hasattr(task,'pool_senses_in_group'):
             return None
-        return task.pool_senses_in_group(group,check,profile)
+        return task.pool_senses_in_group(group,check,profile,ps)
     def hasglosses(self,node):
         # log.info("hasglosses sense: {}".format(sense.id))
         try:
@@ -226,7 +228,8 @@ class ExampleDict(dict):
                         if group in s.annotationvaluedictbyftypelang(ftype,
                                                 self.program.db.analang).values()
                     ]
-        elif (pooled:=self._pooled_senses(group,check,kwargs.get('profile'))) is not None:
+        elif (pooled:=self._pooled_senses(group,check,kwargs.get('profile'),
+                                          kwargs.get('ps'))) is not None:
             # pooled: the group's words across the pool, each by its own check (once, not twice)
             nodes=[s.ftypes[ftype] for s in pooled if ftype in s.ftypes]
         else: # Other FormParent nodes (not pooled: _pooled_senses is None)
@@ -248,7 +251,14 @@ class ExampleDict(dict):
         so the two candidate causes can be told apart: (a) the pooled reader not
         falling back for a check with no location ('=' checks); (b) the sort slices
         (slices._profilesbysense) gone stale against db.sensesbyps_profile, which
-        status is rebuilt from."""
+        status is rebuilt from. Segmental only, and once per (check, group) per
+        session: it scans the whole lexicon, and an empty result isn't cached."""
+        if self.program.params.cvt() not in ('C','V'):
+            return
+        said=self.__dict__.setdefault('_said_no_examples',set())
+        if (check,str(group)) in said:
+            return
+        said.add((check,str(group)))
         try:
             task=getattr(self.program,'task',None)
             sorting_pooled=getattr(self.program,'sorting_pooled',False)
@@ -628,6 +638,19 @@ class SliceDict(dict):
             self._S_profile_class=profile #setter: the current profile-class slice
             self.renewsenses()
             return
+        if (profile and profile not in self.profiles(self._ps)
+                and params.cvt() in ('C','V')
+                and getattr(self.program,'sorting_all_ps',False)):
+            # ALL CATEGORIES: the internal ps is only where the page's own record
+            # lives, so a profile found in another category moves it there rather
+            # than being refused (Kent 2026-12-02: with 'all' selected there is no
+            # "page's category" to the user).
+            other=next((p for p in self._profiles
+                        if profile in (self._profiles.get(p) or ())),None)
+            if other:
+                log.info("all categories: profile %s is in %s, not %s; following it",
+                         profile,other,self._ps)
+                self._ps=other
         if profile and profile in self.profiles(self._ps):
             self._profile=profile
             self.renewsenses()
@@ -798,8 +821,18 @@ class SliceDict(dict):
         shared=getattr(getattr(self.program,'profiles',None),'profilesbysense',None)
         moved=0
         for ps in set(self._profilesbysense)|set(fresh):
-            new={p:list(v) for p,v in (fresh.get(ps) or {}).items()}
+            src=fresh.get(ps) or {}
             tgt=self._profilesbysense.setdefault(ps,{})
+            # Only {profile: [senses]} branches are slices; anything else stored
+            # here (a list under some key — "'list' object has no attribute
+            # 'items'", 2026-12-01) is left exactly as it is.
+            if not isinstance(src,dict) or not isinstance(tgt,dict):
+                if not getattr(self,'_said_resync_skip',None):
+                    self._said_resync_skip=True
+                    log.info("slice resync: skipping non-slice key %r (%s / %s)",
+                             ps,type(src).__name__,type(tgt).__name__)
+                continue
+            new={p:list(v) for p,v in src.items()}
             old_ids={p:{id(s) for s in v} for p,v in tgt.items()}
             new_ids={p:{id(s) for s in v} for p,v in new.items()}
             if old_ids!=new_ids:
@@ -2340,12 +2373,42 @@ class StatusDict(dict):
                 sn['groups'].append(k)
         if j in sn['recorded']:
             sn['recorded'][sn['recorded'].index(j)]=k
-        if 'distinguished' in sn:
+        self._rename_in_pairs(sn,j,k)
+        if not kwargs.get('_member'):
+            # A POOLED PAIR LIVES IN EVERY MEMBER (pools.distinguish writes it to
+            # all of them), so a rename must reach them all — not only the member
+            # this item came from. Renaming a letter's group from another
+            # profile (Verb CVCVCC '2' → 'ꞌ') left ('1','2') in the rest of the
+            # pool, so ('1','ꞌ') read as never judged and the naming step sent the
+            # user back to distinguish all 17 pairs again (Kent 2026-12-02). Only
+            # the PAIRS: in a pool one name is one group, and its words are
+            # renamed by their own glyph items.
+            task=self.task()
+            k_=self.checkslicetypecurrent(**kwargs)
+            try:
+                members=task.pool_members(k_['check'],k_['profile'],ps=k_['ps'])
+            except Exception as e:
+                log.info("renamegroup %s>%s: pool not found (%s)",j,k,e)
+                members=[]
+            for ps,profile,check in members:
+                if (ps,profile,check)==(k_['ps'],k_['profile'],k_['check']):
+                    continue
+                try:
+                    self._rename_in_pairs(self.node(cvt=k_['cvt'],ps=ps,
+                                    profile=profile,check=check,_member=True),j,k)
+                except Exception as e:
+                    log.info("renamegroup %s>%s: pairs in %s/%s/%s not renamed: %s",
+                             j,k,ps,profile,check,e)
+        if self.group() == j:
+            self.group(k)
+    @staticmethod
+    def _rename_in_pairs(sn,j,k):
+        if sn.get('distinguished'):
+            if not isinstance(sn['distinguished'],set):
+                sn['distinguished']=set(tuple(p) for p in sn['distinguished'])
             for i in [l for l in sn['distinguished'] if j in l]:
                 sn['distinguished'].remove(i)
                 sn['distinguished'].add(tuple(k if m == j else m for m in i))
-        if self.group() == j:
-            self.group(k)
     def makegroupok(self,**kwargs):
         """Make the current group one that belongs to the current slice.
 

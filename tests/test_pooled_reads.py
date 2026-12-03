@@ -82,11 +82,12 @@ def test_examples_and_counts_come_from_the_whole_pool():
     a, b = Sense('a', 'CVC', {}), Sense('b', 'CVCVC', {})
     a.ftypes, b.ftypes = {'lc': 'form-a'}, {'lc': 'form-b'}
     pooled = {'t': [a, b]}
-    task = NS(pool_senses_in_group=lambda g, c, p=None: pooled.get(g, []),
+    # ps: an item's own category (letter pages mix them; 2026-12-02)
+    task = NS(pool_senses_in_group=lambda g, c, p=None, ps=None: pooled.get(g, []),
               pooled_location=lambda c, p=None: 'C#')
     ex = NS(program=NS(task=task, params=NS(cvt=lambda: 'C', check=lambda: 'C2',
                                             ftype=lambda: 'lc')))
-    ex._pooled_senses = lambda g, c, p=None: ExampleDict._pooled_senses(ex, g, c, p)
+    ex._pooled_senses = lambda g, c, p=None, ps=None: ExampleDict._pooled_senses(ex, g, c, p, ps)
     assert ExampleDict.getexamples(ex, 't') == ['form-a', 'form-b']
     assert ExampleDict.sensesinslicegroup(ex, 't', 'C2') == [a, b]
     assert ExampleDict.prefetch_examples(ex, ['t']) is None      # no slice prefetch when pooled
@@ -94,7 +95,7 @@ def test_examples_and_counts_come_from_the_whole_pool():
 
 def test_not_pooled_examples_take_the_slice_path():
     from backend.core.analysis import ExampleDict
-    task = NS(pool_senses_in_group=lambda g, c, p=None: None)
+    task = NS(pool_senses_in_group=lambda g, c, p=None, ps=None: None)
     ex = NS(program=NS(task=task))
     assert ExampleDict._pooled_senses(ex, 't', 'C2') is None
 

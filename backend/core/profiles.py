@@ -276,7 +276,11 @@ class ProfileAnalyzer:
             self.analang = self.program.db.analang
         cvt = cvt or self.program.params.cvt()
         analang = self.program.db.analang
-        if cvt in ['C', 'V'] and s and s not in self.s[analang][cvt]:
+        # Already in ANY class (e.g. 'm' under a distinguished 'N'): leave it there.
+        # Adding it to C as well would make two classes match it, and which one
+        # profileofform writes would then depend on order — an N could read as C.
+        if cvt in ['C', 'V'] and s and not any(s in v for v in self.s[analang].values()
+                                               if isinstance(v, (list, tuple, set))):
             self.s[analang][cvt] += [s]  # in place: rxdict.sdict is this dict
             self.rxdict.makeglyphregex(cvt)
             self.rxdict._capitals_rx = None  # rebuilt with the new glyph's capitals
