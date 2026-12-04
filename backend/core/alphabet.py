@@ -656,7 +656,25 @@ class Alphabet():
                                             if i not in ['NA'] and i not in pend]:
                             # log.info(f"Adding item for {k}")
                             self.items_present.add(self.verificationcode(**k))
+        self._drop_partly_verified_pool_items()
         self.cull_glyph_members()
+    def _drop_partly_verified_pool_items(self):
+        """POOLED: a letter item is eligible only when its POOL group is verified —
+        every member holding that group has it verified (and distinguished), not
+        just the item's own profile. Each member's node is read on its own above,
+        so a pool group verified in one profile but not another put its verified
+        part on the letter pages (Kent 2026-12-03: 'o', V2 pool — 'if a sort group
+        (pooled or otherwise) isn't verified, it shouldn't show on the alphabet
+        sort pages'). One profile at a time: unchanged."""
+        if not self._pooled():
+            return
+        dropped=[i for i in self.items_present
+                 if self.pool_key(i) is not None
+                 and not set(self.unit_items(i))<=self.items_present]
+        if dropped:
+            self.items_present-=set(dropped)
+            log.info("Letter items left out, their pool group not verified in every "
+                     "profile: %s",sorted(dropped))
     def cull_glyph_members(self):
         """Remove glyph members whose group no longer EXISTS (no members in its
         status node — e.g. joined away, renamed). Keyed on items_existing, NOT

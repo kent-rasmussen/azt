@@ -248,7 +248,7 @@ class SortButtonFrame(ui.ScrollingFrame):
                 self.task.unverify_profile(todo[0])
             sortnext() #advance with NO group chosen → maybesort restarts w/o it
         if (self.program.slices.profile() and self.cvt!='σ'
-                and not self.macrosort):
+                and not self.macrosort and self.task.offers_not_profile()):
             bfnp=ui.Frame(parent, border=True, row=parent.nrows(), sticky='w')
             ui.Button(bfnp, text=self.task.not_profile_label(),
                         cmd=notprofile, anchor='w', relief='flat',
@@ -772,6 +772,16 @@ class _GroupButtonFrame(object):
                 exs=self.program.examples
                 for g in (other,self.group):
                     exs.clear_cache(group=g) #both memberships changed
+                kept=getattr(self.task,'_join_kept',self.group)
+                if kept==other and bf is not None:
+                    # The dragged group kept its name (it is a letter member;
+                    # join_groups): THIS one is gone, the dragged one grew.
+                    keeper=next((b for b in bf.groupbuttonlist
+                                 if b.group==other),None)
+                    bf.removegroupbutton(self.group)
+                    if keeper is not None:
+                        keeper.refresh()
+                    return
                 if bf is not None:
                     bf.removegroupbutton(other)
                 self.refresh()

@@ -888,6 +888,10 @@ class ProfileAnalyzer:
             current = s.cvprofilevalue(ftype)
             if not current or not [p for p in fields if p != current]:
                 continue
+            # The CURRENT profile's list even when it has no field of its own: its edge codes
+            # live in the edge field (Kent 2026-12-03), and the write below sends back this list
+            # plus what carries — read without them, that write would drop the edges.
+            fields[current] = s.verificationtextvalue(current, ftype) or []
             names = set(locations.checks_of(current))
             for codes in fields.values():
                 names.update(c for c, _g in filter(None, map(locations.parse_code, codes)))
@@ -912,7 +916,7 @@ class ProfileAnalyzer:
                 s.annotationvaluebyftypelang(ftype, analang, check, '')
                 cleared += 1
             for p in stale: # after the carry read them
-                s.verificationtextvalue(p, ftype, value=[])
+                s.clear_profile_verification(p, ftype) # its own field: edges stand alone
                 dropped += 1
             log.info("Profile now %s for sense %s: kept %s; moved %s; cleared %s; dropped "
                      "old-profile verification %s", current, getattr(s, 'id', '?'), add,
@@ -923,6 +927,39 @@ class ProfileAnalyzer:
                      "profile verification field(s) emptied.", added, moved, cleared, dropped)
             self.program.maybewrite(definitely=True)
         return added, moved, cleared
+
+    def move_edge_verifications(self, ftype=None):
+        """Run on every load, after the carry. EDGE verification lives in each word's ONE edge
+        field as location codes (Kent 2026-12-03; locations.py). Codes still in a profile field
+        from before ('C1=p' and 'C2=t' in CVC's, or a pooled 'C#=t' beside them) move there —
+        a rewrite through Sense.verificationtextvalue does exactly that — and edge codes for a
+        location the word's primitives no longer give it are dropped (C_1_C → C_1_V: its C#
+        code goes, #C stays). Returns (words moved, codes dropped)."""
+        ftype = ftype or self.program.params.ftype()
+        moved = dropped = 0
+        for s in self.program.db.senses:
+            try:
+                dropped += len(s.prune_edge_verification(ftype))
+                current = s.cvprofilevalue(ftype)
+                if not current or current == 'Invalid':
+                    continue
+                stored = s.verificationtextvalue(current, ftype, raw=True)
+                if not stored:
+                    continue
+                keep, edge = locations.split_codes(current, stored)
+                if keep == stored:
+                    continue  # nothing of the edges' in its profile field
+                s.verificationtextvalue(current, ftype,
+                                        value=s.verificationtextvalue(current, ftype))
+                moved += 1
+            except Exception as e:
+                log.info("edge verification move skipped for %s: %s", getattr(s, 'id', '?'), e)
+        if moved or dropped:
+            log.info("Edge verification: %d word(s) had edge codes moved from their profile field "
+                     "to the edge field; %d edge code(s) dropped (the word's #C/C# no longer give "
+                     "that location).", moved, dropped)
+            self.program.maybewrite(definitely=True)
+        return moved, dropped
 
     def unsort_if_out_of_class(self, sense, ftype=None, anno=None):
         """Clear `sense`'s profile sort group and confirmed profile when the
@@ -1065,6 +1102,10 @@ class ProfileAnalyzer:
         except Exception as e:
             log.warning("Location carry-over stopped on an error (words before it were "
                         "updated; unsaved): %s", e)
+        try:
+            self.move_edge_verifications()
+        except Exception as e:
+            log.warning("Edge verification move stopped on an error: %s", e)
         if self.program.params.PROFILE_CONSTRAINT.get('force_resort'):
             log.warning("PROFILE_CONSTRAINT['force_resort'] is ON (TESTING): "
                     "re-deriving EVERY word's syllable profile from the "

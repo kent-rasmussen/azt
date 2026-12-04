@@ -586,7 +586,7 @@ class Sort(Categories):
         """Work order for pooled locations (Kent 2026-12-01): the word's START edge
         (#C, #V) first, then its END edge (C#, V#), then the insides — counting from
         the front (C1#V before C2#V…). Checks with no location ('=' checks) last."""
-        if not loc:
+        if not loc or '=' in str(check or ''): #'=' checks last, pooled or not
             return (3,check or '')
         digits=''.join(ch for ch in str(check) if ch.isdigit()) or '0'
         if str(loc).startswith('#'):
@@ -1489,8 +1489,8 @@ class Sort(Categories):
         start, so it is the initial edge ('#C'): C1#V and V2#V are #V, V1#C is #C.
         value is 'C' or 'V', from `profile` (default: the page's)."""
         loc=self.pooled_location()
-        if not loc:
-            return None
+        if not loc or str(loc).endswith(locations.APART):
+            return None # an '=' pool implies no edge: 'Not …' names the profile
         profile=profile or self.program.slices.profile()
         params=self.program.params
         if str(loc).endswith('#'):
@@ -1519,6 +1519,12 @@ class Sort(Categories):
         if loc in names:
             return names[loc],names[loc]
         return params.cvcheckname(check),check
+    def offers_not_profile(self):
+        """Is 'Not …' (leave this profile) offered here? Not on a pool with no edge
+        to name — the '=' pools (V1=V2 apart): a word that doesn't belong there
+        has no 'Not …' that says something useful (Kent 2026-12-03: no 'not a
+        word with two vowels' item waiting for it). Everywhere else, yes."""
+        return not (self.pooled_location() and not self.pooled_edge())
     def not_profile_label(self):
         """Text for the 'leave this profile' item. Sorting pooled it names the EDGE
         ('Not #V' on a C1#V page; 'Not V#' on a V# page), since a pool spans many
@@ -1627,8 +1633,10 @@ class Sort(Categories):
         # been renamed or joined meanwhile — it must be heard again (Kent 2026-12-01).
         if old and old!='Invalid':
             try:
-                if sense.verificationtextvalue(old,ftype):
-                    sense.verificationtextvalue(old,ftype,value=[])
+                # Its PROFILE field only: edge codes stand on the word's primitives
+                # (Kent 2026-12-03) — the flipped edge's code goes, the others stay.
+                sense.clear_profile_verification(old,ftype)
+                sense.prune_edge_verification(ftype)
             except Exception as e:
                 log.info("unverify_profile verification clear skipped: %s", e)
         sense.annotationvaluebyftypelang(ftype, self.analang, ftype, '') # clear group
@@ -2785,7 +2793,7 @@ class Sort(Categories):
                 # `gone` callback for the items to run after the write.
                 menu_items.extend(self.sort_ui.class_escape_items(
                             self,sense,on_applied=class_escape()))
-        elif profile:
+        elif profile and self.offers_not_profile():
             # Segmental/tone: leave the CV profile entirely (the sort page's
             # 'Not {profile}' button, sort_buttons.getanotherskip).
             menu_items.append((self.not_profile_label(), notprofile))
@@ -2826,6 +2834,24 @@ class Sort(Categories):
         # non-macrosort: shared with macrosort eligibility (analysis.py). Keys off
         # THIS slice's verified groups (kwargs), fixing the old current-slice bug.
         return self.program.status.pending_distinctions(**kwargs)
+    def _group_in_glyph(self,group):
+        """Is this slice's `group` a member of a letter? Pooled, any member of its
+        pool group counts (the letter may hold the item of another profile)."""
+        try:
+            a=self.program.alphabet
+            code=a.verificationcode(group=group)
+            if a.glyph_of_item(code):
+                return True
+            key=a.pool_key(code)
+            if key is None:
+                return False
+            return any(a.pool_key(i)==key
+                       and a.parse_verificationcode(i)['group']==str(group)
+                       for ms in a.glyph_members().values() for i in ms)
+        except Exception as e:
+            log.info("letter membership of %r unknown (%s); join direction as before",
+                     group,e)
+            return False
     def join_groups(self,pair,macrosort=False,keep=None,on_done=None):
         """Join two groups: move one into the other, per the direction rules.
 
@@ -2857,6 +2883,7 @@ class Sort(Categories):
                 self.ui.runwindow.on_quit()
         def _do_join(lpr):
             # lpr=[remove, keep]: move the first group into the second.
+            self._join_kept=lpr[1] # a caller's repair may have asked for the other
             log.info("Joining {lpr} (macrosort={macrosort}).".format(lpr=lpr, macrosort=macrosort))
             msg=_("Now we’re going to move group ‘{group1}’ into "
                 "‘{group2}’, removing ‘{group1}’ and marking ‘{group2}’ unverified.").format(group1=lpr[0], group2=lpr[1])
@@ -2918,6 +2945,16 @@ class Sort(Categories):
             return
         # Segmental/other: choose remove-vs-keep between the two EXISTING names
         # (lpr=[remove, keep] — first is removed into second).
+        # THE ALPHABET WINS (Kent 2026-12-03): when exactly one of the two is
+        # already a member of a letter, it keeps its name — over a drop's
+        # direction and the tiebreak below — so the join keeps the alphabet.
+        if not macrosort:
+            glyphed=[g for g in pair if self._group_in_glyph(g)]
+            if len(glyphed)==1:
+                if keep and keep!=glyphed[0]:
+                    log.info("Join: keeping %r (a letter member) rather than %r, "
+                             "the group dropped on",glyphed[0],keep)
+                keep=glyphed[0]
         if keep and keep in pair:
             # The caller knows which one the user meant to keep — a drop onto B
             # says B. Beats the tiebreak below, which exists only because there

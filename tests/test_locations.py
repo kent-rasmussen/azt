@@ -10,10 +10,10 @@ def test_edges_only():
     assert locs('VC') == ['#V', 'C#']
 
 
-def test_a_words_only_vowel_is_named_from_the_start_even_at_the_end():
-    # Kent 2026-11-25: CV's V1 is V1#C (with CVC's, CVCV's V1); later final vowels stay V#
-    assert locs('CV') == ['#C', 'V1#C']
-    assert locs('CCV') == ['#C', 'C2 CC_', 'V1#C']
+def test_a_words_only_vowel_is_word_final_when_it_ends_the_word():
+    # Kent 2026-12-03: CV's and CCV's V1 is V#, as CVC's C2 is C# (was V1#C from 2026-11-25)
+    assert locs('CV') == ['#C', 'V#']
+    assert locs('CCV') == ['#C', 'C2 CC_', 'V#']
     assert locs('VCV') == ['#V', 'C1#V', 'V#']
 
 
@@ -28,7 +28,7 @@ def test_alternating_beginnings_are_named_by_the_first_segment():
 
 def test_runs_of_the_other_type_collapse():
     # Kent: V1#C = V1 CV_, CCV_, CCCV_; C1#V = C1 VC_, VVC_; V2#C = CVCV_, CVCCV_, CCVCV_; V2#V = VCV_, VCCV_
-    assert locs('CCV')[2] == locs('CCVC')[2] == locs('CCCVC')[3] == 'V1#C'
+    assert locs('CVC')[1] == locs('CCVC')[2] == locs('CCCVC')[3] == 'V1#C'
     assert locs('VVCV')[2] == 'C1#V'
     assert locs('CVCVC')[3] == locs('CVCCVC')[4] == locs('CCVCVC')[4] == 'V2#C'
     assert locs('VCVC')[2] == locs('VCCVC')[3] == 'V2#V'
@@ -62,7 +62,7 @@ def test_coverage_lists_what_the_top_profiles_leave_out():
     counts = {'CV': 10, 'CVCV': 8, 'CVC': 1, 'VCV': 1}
     tops, needed, uncovered = L.coverage(counts, top=2)
     assert tops == ['CV', 'CVCV']
-    assert needed == ['#C', 'V1#C', 'C2#C', 'V#']
+    assert needed == ['#C', 'V#', 'V1#C', 'C2#C']   # CV's final vowel is V# (2026-12-03)
     assert uncovered == [('CVC', ['C#']), ('VCV', ['#V', 'C1#V'])]   # ties: shorter, then A–Z
 
 
@@ -77,8 +77,25 @@ def test_a_check_maps_to_its_location_and_back():
     assert L.check_location('CVCVC', 'C2') == 'C2#C'
     assert L.check_location('NCV', 'C1') == 'C2 CC_'   # C1 = the literal C; N is a C here
     assert L.check_location('CV', 'C2') is None
-    assert L.checks_of('CVC') == {'C1': '#C', 'V1': 'V1#C', 'C2': 'C#'}
+    assert L.checks_of('CVC') == {'C1': '#C', 'V1': 'V1#C', 'C2': 'C#', 'C1=C2': 'C1=C2 apart'}
     assert L.members('C#', ['CV', 'CVC', 'CVCVC']) == [('CVC', 'C2'), ('CVCVC', 'C3')]
+
+
+def test_equality_checks_pool_only_where_their_slots_are_apart():
+    # Kent 2026-12-03: separated slots pool; touching slots (long V, geminate/cluster) stay unpooled
+    assert L.check_location('CVCV', 'V1=V2') == 'V1=V2 apart'
+    assert L.check_location('VCV', 'V1=V2') == 'V1=V2 apart'
+    assert L.check_location('CVCVC', 'V1=V2') == 'V1=V2 apart'
+    assert L.check_location('CVV', 'V1=V2') is None
+    assert L.check_location('CVVC', 'V1=V2') is None
+    assert L.check_location('CVC', 'C1=C2') == 'C1=C2 apart'
+    assert L.check_location('CCV', 'C1=C2') is None
+    assert L.check_location('CVCVCV', 'V1=V2=V3') == 'V1=V2=V3 apart'
+    assert L.check_location('CVVCV', 'V1=V2=V3') is None          # one touching pair: unpooled
+    assert L.check_location('CV', 'V1=V2') is None                # no second slot
+    assert L.members('V1=V2 apart', ['CV', 'CVV', 'CVCV', 'VCV', 'CVCVC']) == [
+        ('CVCV', 'V1=V2'), ('VCV', 'V1=V2'), ('CVCVC', 'V1=V2')]
+    assert 'V1=V2' not in L.checks_of('CVV')
 
 
 def test_parse_code_takes_single_segment_checks_only():
@@ -97,9 +114,10 @@ def test_carry_keeps_what_did_not_move_and_renames_it():
 
 
 def test_carry_drops_what_moved():
-    # CV → VCV: C1 was #C, now C1#V; V1 was V1#C, now #V: both rechecked, nothing kept
+    # CV → VCV: C1 was #C, now C1#V; V1 (now #V) was the final vowel: both rechecked. The final
+    # vowel is still final — CV's V1 and VCV's V2 are both V# (2026-12-03) — so it is KEPT, as V2
     add, set_ann, clear = L.carry('VCV', {'CV': ['C1=p', 'V1=a']}, {'C1': 'p', 'V1': 'a'})
-    assert add == [] and set_ann == {} and clear == ['C1', 'V1']
+    assert add == ['V2=a'] and set_ann == {'V2': 'a'} and clear == ['C1', 'V1']
 
 
 def test_carry_ignores_codes_the_annotation_no_longer_holds_and_existing_ones():
@@ -122,6 +140,8 @@ def test_location_codes_follow_their_check_codes():
     assert L.sync_location_codes('CVC', ['C2=d', 'C#=t']) == ['C2=d']
     assert L.sync_location_codes('CVC', ['C2=d', 'C#=t'], ('C2',)) == ['C2=d', 'C#=d']
     assert L.sync_location_codes('CVC', []) == []
+    # CV's V1 moved from V1#C to V# (2026-12-03): the old location's code goes
+    assert L.sync_location_codes('CV', ['C1=p', 'V1=a', 'V1#C=a']) == ['C1=p', 'V1=a']
 
 
 def test_carry_keeps_pooled_verification_pooled():
@@ -134,4 +154,4 @@ def test_carry_keeps_pooled_verification_pooled():
 def test_report_shows_merges_and_ends_with_the_summary():
     text = '\n'.join(L.report({'CV': 10, 'CVN': 2, 'VCV': 1}, top=1))
     assert 'CVC ← CVN(2)' in text
-    assert 'SUMMARY' in text and 'VCV (1): also needs #V, C1#V, V#' in text
+    assert 'SUMMARY' in text and 'VCV (1): also needs #V, C1#V' in text   # V# comes with CV

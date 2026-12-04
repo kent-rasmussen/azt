@@ -2383,10 +2383,13 @@ class StatusDict(dict):
             # user back to distinguish all 17 pairs again (Kent 2026-12-02). Only
             # the PAIRS: in a pool one name is one group, and its words are
             # renamed by their own glyph items.
-            task=self.task()
+            # No task yet (status built before any task; tests) or no pool
+            # method: nothing pools, so there is nowhere else to rename.
+            task=getattr(self,'_task',None)
             k_=self.checkslicetypecurrent(**kwargs)
             try:
-                members=task.pool_members(k_['check'],k_['profile'],ps=k_['ps'])
+                members=(task.pool_members(k_['check'],k_['profile'],ps=k_['ps'])
+                         if hasattr(task,'pool_members') else [])
             except Exception as e:
                 log.info("renamegroup %s>%s: pool not found (%s)",j,k,e)
                 members=[]

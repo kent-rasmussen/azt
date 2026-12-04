@@ -16,6 +16,7 @@ only for segments). Each segment of the reduced profile then gets ONE location, 
 (locations needed for the top profiles; the other profiles those don't fully cover). Pure: no program, no
 frontend; `log_report(profilesbysense, ...)` is the load-time entry point.
 """
+import functools
 import re
 from utilities import logsetup
 
@@ -55,10 +56,10 @@ def locations(profile):
         seen[seg] += 1
         if i == 0:
             loc = '#' + seg
-        elif i == last and not (seg == 'V' and seen['V'] == 1):
-            # word-final: C#/V# — except a word's ONLY vowel, which keeps the
-            # simple name from the start: CV's V1 is V1#C, with CVC's and
-            # CVCV's V1 (Kent 2026-11-25); CVCV's final V2 stays V#
+        elif i == last:
+            # word-final: C#/V#, whatever its ordinal — CV's and CCV's only
+            # vowel too, as CVC's C2 is C# (Kent 2026-12-03; it was V1#C,
+            # with CVC's and CVCV's V1, from 2026-11-25)
             loc = seg + '#'
         else:
             other = 'V' if seg == 'C' else 'C'
@@ -95,8 +96,31 @@ def segment_index(profile, check):
     return None
 
 
+EQUAL_CHECK = re.compile(r'^([CV])\d+(?:=\1\d+)+$')
+APART = ' apart'   # an equality location's suffix: 'V1=V2 apart'
+
+
+def equality_location(profile, check):
+    """The pool of an '=' check (V1=V2, C1=C2=C3 …) in `profile` (Kent 2026-12-03): '<check> apart'
+    when every two consecutive slots have the other type between them (CVCV, VCV, CVCVC: harmony,
+    copying — one question in all of them); None when any two TOUCH (CVV: a long vowel; CCV: a
+    geminate or cluster — a different question), so those stay unpooled, sorted one profile at a time.
+    None also for anything that isn't an '=' check, or a slot the profile hasn't."""
+    if not EQUAL_CHECK.match(check or ''):
+        return None
+    idx = [segment_index(profile, part) for part in check.split('=')]
+    if None in idx:
+        return None
+    if any(b - a < 2 for a, b in zip(idx, idx[1:])):
+        return None
+    return check + APART
+
+
 def check_location(profile, check):
-    """The location a profile's check sorts (C2 of CVC → 'C#'); None if it has none."""
+    """The location a profile's check sorts (C2 of CVC → 'C#'; V1=V2 of CVCV → 'V1=V2 apart');
+    None if it has none."""
+    if EQUAL_CHECK.match(check or ''):
+        return equality_location(profile, check)
     i = segment_index(profile, check)
     if i is None:
         return None
@@ -104,7 +128,10 @@ def check_location(profile, check):
 
 
 def checks_of(profile):
-    """{check: location} for every single-segment check the profile has."""
+    """{check: location} for every check of the profile that has a location: each single segment, and
+    each '=' check over consecutive ordinals (V1=V2, V2=V3, V1=V2=V3 …) whose slots are apart. Chains
+    the program doesn't offer (V2=V3=V4) can appear here; they are never a page's check, so no pool
+    is ever named after them."""
     out, seen = {}, {'C': 0, 'V': 0}
     for ch in profile:
         if ch in ('C', 'V'):
@@ -113,6 +140,91 @@ def checks_of(profile):
             loc = check_location(profile, check)
             if loc:
                 out[check] = loc
+    for seg, n in seen.items():
+        for i in range(1, n):
+            for j in range(i + 1, n + 1):
+                check = '='.join('{}{}'.format(seg, k) for k in range(i, j + 1))
+                loc = equality_location(profile, check)
+                if loc:
+                    out[check] = loc
+    return out
+
+
+# EDGE VERIFICATION (Kent 2026-12-03). A word's edge segments are verified in ONE field that no
+# profile names, '<ftype> edge verification', as LOCATION codes ('#C=p', 'C#=t', 'V#=a', 'C1#V=n',
+# 'V1#C=e'). A code stands while the word's primitives (#C, C#) still give it that location, so a
+# profile change keeps it — C_1_C → C_1_V is a real change for C#, and for nothing else. Profile
+# fields keep only the codes that need the profile. Sense.verificationtextvalue merges the two, so
+# callers still read and write check codes ('C2=t' on CVC).
+EDGES = ('#C', '#V', 'C#', 'V#', 'C1#V', 'V1#C')
+
+
+@functools.lru_cache(maxsize=4096)
+def _edge_checks(profile):
+    return tuple((c, loc) for c, loc in checks_of(profile).items() if loc in EDGES)
+
+
+def edge_checks(profile):
+    """{check: edge location} for the profile's checks that sort a word edge. (Cached: every
+    verification read of a word asks.)"""
+    return dict(_edge_checks(profile or ''))
+
+
+def edge_ok(location, initial=None, final=None):
+    """Does a word whose primitives are #C=`initial`, C#=`final` ('C'/'V'; anything else is
+    unknown, so it doesn't count against) have this edge location?"""
+    def agrees(value, want):
+        return value not in ('C', 'V') or value == want
+    if location in ('#C', 'V1#C'):
+        return agrees(initial, 'C')
+    if location in ('#V', 'C1#V'):
+        return agrees(initial, 'V')
+    if location == 'C#':
+        return agrees(final, 'C')
+    if location == 'V#':
+        return agrees(final, 'V')
+    return False
+
+
+def split_codes(profile, codes):
+    """A profile's verification list → (codes for the profile field, {edge location: group}).
+    Edge checks' codes become location codes; location codes already there for an edge (written
+    when edge codes lived in profile fields) are dropped in favour of their check code."""
+    edges = edge_checks(profile)
+    keep, edge = [], {}
+    for code in codes:
+        name, sep, group = code.rpartition('=')
+        if sep and name in edges:
+            edge[edges[name]] = group
+        elif sep and name in EDGES:
+            continue
+        else:
+            keep.append(code)
+    return keep, edge
+
+
+def merge_codes(profile, profile_codes, edge, ok=None):
+    """The verification list a profile's readers see: its own field's codes, with each edge
+    check's code from `edge` ({location: group}) under the check's name. An edge check code
+    still in the profile field (written before the edge field) stands only where `edge` has
+    nothing for that location. `ok(location)`: False drops a location (the word's primitives no
+    longer give it); `edge` is expected to be filtered the same way already."""
+    edges = edge_checks(profile)
+    legacy, out = {}, []
+    for code in profile_codes:
+        name, sep, group = code.rpartition('=')
+        if sep and name in edges:
+            legacy[name] = group
+        elif sep and name in EDGES:
+            continue
+        else:
+            out.append(code)
+    for check, loc in edges.items():
+        if ok is not None and not ok(loc):
+            continue
+        group = edge.get(loc, legacy.get(check))
+        if group:
+            out.append('{}={}'.format(check, group))
     return out
 
 
@@ -149,6 +261,8 @@ def sync_location_codes(profile, codes, pooled=()):
         name, _sep, group = code.rpartition('=')
         if name in by_loc and groups.get(by_loc[name]) != group:
             continue                                           # its check moved on
+        if '#' in name and name not in by_loc:
+            continue   # a location this profile no longer has (CV's V1#C → V#, 2026-12-03)
         out.append(code)
     for check in pooled:
         if check in locs and check in groups:

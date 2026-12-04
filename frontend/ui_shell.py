@@ -2306,9 +2306,10 @@ class StatusFrame(ui.Frame):
         notext=_("Nothing to see here...")
         ui.Label(self.leaderboardtable,text=notext).grid(row=1,column=0)
         # self.frame.update()
-    def makeglyphbutton(self,glyph):
-        f=self.glyphbuttons[glyph]=ui.Frame(self.glyphscroll.content,
-                            r=self.glyphscroll.content.nrows())
+    def makeglyphbutton(self,glyph,row=None):
+        if row is None:
+            row=self.glyphscroll.content.nrows()
+        f=self.glyphbuttons[glyph]=ui.Frame(self.glyphscroll.content,r=row)
                             # r=len(self.glyphscroll.content.winfo_children()))
         l=ui.Label(f, text=glyph, font='read', width=3, c=0, sticky="EW")
         # LEFT-ALIGNED ROWS (Kent 2026-12-02: the letter rows sat centred in the
@@ -2328,16 +2329,24 @@ class StatusFrame(ui.Frame):
             bf.destroy()
     def board_join_repair(self, keep, gone):
         """After a drag-join on this Letters page: drop `gone`'s row and rebuild
-        `keep`'s (its groups now include `gone`'s)."""
+        `keep`'s (its groups now include `gone`'s) IN ITS OWN PLACE (Kent
+        2026-12-03: it was rebuilt at the end of the list)."""
+        keep_at=None
         for g in (gone, keep):
             row=self.glyphbuttons.pop(g, None)
             if row is not None:
+                if g==keep:
+                    try:
+                        keep_at=int(row.grid_info()['row'])
+                    except Exception as e:
+                        log.info("letters page: row of %s unknown (%s); "
+                                 "rebuilding it at the end", g, e)
                 try:
                     row.destroy()
                 except Exception as e:
                     log.info("letters page: couldn't remove row %s: %s", g, e)
         if keep in set(self.program.alphabet.glyphs()):
-            self.makeglyphbutton(keep)
+            self.makeglyphbutton(keep,row=keep_at)
         try:
             self.glyphscroll.reflow()
         except Exception as e:

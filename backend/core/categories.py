@@ -122,6 +122,18 @@ class Categories:
         st=self.program.status
         nodes={m:st.node(cvt=self.cvt,ps=m[0],profile=m[1],check=m[2],_member=True)
                 for m in members}
+        # A WORD'S ONLY VOWEL, WORD-FINAL (CV, CCV …) moved from V1#C to V# (Kent
+        # 2026-12-03). Its mark (True, before marks named their location) says it
+        # was reconciled into V1#C, not this pool: clear it once, so it JOINS this
+        # one as a newcomer (ints renamed apart, its named groups heard again).
+        # Marks set from now on name the location, so this never repeats.
+        for (ps,p,c),n in nodes.items():
+            red=locations.reduce(p) or ''
+            if (n.get(pools.MARK) is True and c=='V1' and red.count('V')==1
+                    and red.endswith('V')):
+                log.info("Pooling: %s %s V1 was reconciled into V1#C; joining %s afresh",
+                         ps,p,self.pooled_location(check,profile))
+                n[pools.MARK]=False
         renames,unverify,mark=pools.plan_pooling(list(nodes.items()))
         vftype=self.verification_ftype()
         def words(m,group):
@@ -141,8 +153,9 @@ class Categories:
                 for s in words(m,g):
                     self.modverification(s,m[1],m[2]) #its code goes
                 pools.set_done(g,False,[nodes[m]])
+        loc=self.pooled_location(check,profile)
         for m in mark:
-            nodes[m][pools.MARK]=True
+            nodes[m][pools.MARK]=loc or True # the pool it was reconciled into
         if renames or unverify:
             log.info("Pooling %s (%s; new members %s): renamed %s; unverified (to hear "
                      "pooled) %s", self.pooled_location(check,profile),

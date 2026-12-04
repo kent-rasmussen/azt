@@ -4331,14 +4331,96 @@ class Sense(Node,FieldParent):
                 #prep primitives (#C/C#/syls) CONSTRAIN the profile (the user's
                 #sort determines it), so their verification can't be keyed by it
                 #(nor by ps).
+    EDGE_VPROFILE='__edge__' #internal sentinel: route to the profile-INDEPENDENT
+                #'<ftype> edge verification' field (location codes '#C=p', 'C#=t' …;
+                #backend/core/locations.py, Kent 2026-12-03).
     def verificationkey(self,profile,ftype):
         if ftype in ['alphabet', 'alpha']:
             return f'{ftype} verification'
         elif profile == self.PRIMITIVE_VPROFILE:
             return f'{ftype} primitive verification'
+        elif profile == self.EDGE_VPROFILE:
+            return f'{ftype} edge verification'
         else:
             return f'{profile} {ftype} verification'
-    def verificationtextvalue(self,profile,ftype,lang=None,value=None):
+    @staticmethod
+    def _edge_locations():
+        from backend.core import locations #pure; lazily, so io_put loads alone
+        return locations
+    def _edges_apply(self,profile,ftype):
+        """Does `profile`'s verification share the edge field? A CV profile with an
+        edge check does; sentinels, ad hoc slices, profile classes and the alphabet
+        don't."""
+        if (not profile or ftype in ['alphabet','alpha']
+                or profile in (self.PRIMITIVE_VPROFILE,self.EDGE_VPROFILE)):
+            return False
+        L=self._edge_locations()
+        return L.reduce(profile) is not None and bool(L.edge_checks(profile))
+    def _edge_primitives(self,ftype):
+        analang=getattr(getattr(self,'db',None),'analang',None)
+        if not analang:
+            return None,None
+        return (self.annotationvaluebyftypelang(ftype,analang,'#C'),
+                self.annotationvaluebyftypelang(ftype,analang,'C#'))
+    def _edge_ok(self,ftype):
+        initial,final=self._edge_primitives(ftype)
+        L=self._edge_locations()
+        return lambda loc: L.edge_ok(loc,initial,final)
+    def edgeverification(self,ftype,value=None,valid_only=True):
+        """{edge location: group} from the '<ftype> edge verification' field; with
+        `value` ({location: group}), store exactly that (empty removes the field).
+        valid_only: leave out locations the word's primitives no longer give it."""
+        if value is not None:
+            self._rawverificationtextvalue(self.EDGE_VPROFILE,ftype,
+                    value=['{}={}'.format(l,g) for l,g in value.items() if g] or [])
+        out={}
+        for code in self._rawverificationtextvalue(self.EDGE_VPROFILE,ftype):
+            name,sep,group=str(code).rpartition('=')
+            if sep and group:
+                out[name]=group
+        if valid_only:
+            ok=self._edge_ok(ftype)
+            out={l:g for l,g in out.items() if ok(l)}
+        return out
+    def prune_edge_verification(self,ftype):
+        """Drop edge codes for locations the word's primitives no longer give it (C_1_C
+        → C_1_V: its C# code goes; #C stays). Returns the codes dropped."""
+        everything=self.edgeverification(ftype,valid_only=False)
+        valid=self.edgeverification(ftype)
+        gone=['{}={}'.format(l,g) for l,g in everything.items() if l not in valid]
+        if gone:
+            self.edgeverification(ftype,value=valid)
+        return gone
+    def clear_profile_verification(self,profile,ftype):
+        """Empty one profile's OWN verification field, leaving the edge field: edge
+        codes stand on the word's primitives, not on its profile (a profile change
+        or 'Not …' keeps every edge the primitives still give)."""
+        if self.verificationkey(profile,ftype) in self.fields:
+            self._rawverificationtextvalue(profile,ftype,value=[])
+    def verificationtextvalue(self,profile,ftype,lang=None,value=None,raw=False):
+        """A profile's verification codes ('C1=p', 'V1=V2=a' …), as a list.
+        EDGE CHECKS (those sorting #C, #V, C#, V#, C1#V, V1#C in this profile) live in
+        the word's ONE edge field as location codes, not in the profile's field (Kent
+        2026-12-03); this reads them back under the profile's check names, and a
+        write sends them there — so callers see one list, as before. raw=True: the
+        profile field alone, as stored."""
+        if raw or not self._edges_apply(profile,ftype):
+            return self._rawverificationtextvalue(profile,ftype,lang=lang,value=value)
+        L=self._edge_locations()
+        if value is not None:
+            keep,edge=L.split_codes(profile,list(value))
+            stored=self.edgeverification(ftype,valid_only=False)
+            for loc in set(L.edge_checks(profile).values()):
+                if loc in edge:
+                    stored[loc]=edge[loc]
+                else:
+                    stored.pop(loc,None)
+            self.edgeverification(ftype,value=stored)
+            self._rawverificationtextvalue(profile,ftype,lang=lang,value=keep or [])
+        return L.merge_codes(profile,
+                    self._rawverificationtextvalue(profile,ftype,lang=lang),
+                    self.edgeverification(ftype),ok=self._edge_ok(ftype))
+    def _rawverificationtextvalue(self,profile,ftype,lang=None,value=None):
         """value here is the list of verification codes, stored as a string.
         Without lang arg, value must be sent as a kwarg.
         The no-lang fieldvalue(key,...) calls below are safe ONLY because every

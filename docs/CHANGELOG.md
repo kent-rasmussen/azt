@@ -19,6 +19,70 @@
 - ?check on bug with getprofile in reports bringing up taskchooser; fixed in other tasks, but not reports?
 - make showoriginalorthographyinreports a UI switch
 
+# Version 1.15.68 (2026-12-03)
+
+Awaiting verification:
+- **Edge verification has its own field.** A word's edge segments — first consonant or vowel,
+  final consonant or vowel, the first consonant of a vowel-initial word, the first vowel of a
+  consonant-initial word — are verified in one field per word, `<form> edge verification`, as
+  location codes (`#C=k`, `C#=n`, `V#=a`, `C1#V=n`, `V1#C=a`). Profile fields keep only what
+  needs the profile (inner segments, "same vowels/consonants" checks, tone codes). Everything
+  that reads or writes verification still sees one list per profile, so sorting, verifying,
+  status, letters and the form rebuild are unchanged in use.
+- An edge code stands while the word's syllable-prep values (#C, C#) still give it that place:
+  a profile change keeps it (CV → CVC keeps the first consonant; CVC → CVCVC keeps the final
+  one), and changing a word's final from consonant to vowel drops only its final-consonant code.
+  "Not …" on a word now clears only its profile's own codes; its other edges stay verified.
+- On load, edge codes still in profile fields move to the edge field (once), and edge codes for
+  a place the word no longer has are dropped. The log says how many.
+
+# Version 1.15.67 (2026-12-03)
+
+Confirmed by Kent (2026-12-03):
+- Pooled "same vowels/consonants" pages (V1=V2 …) no longer offer "Not …" (the button, or the
+  right-click item on a word): there is no edge to name, and no useful "not a word with two
+  vowels" to send a word to. The test suite passes.
+- Joining two sort groups when only one of them already belongs to a letter: that one keeps its
+  name, whichever way the groups were dragged and whatever the usual tiebreak says, so the
+  alphabet is kept. A drag onto a group outside any letter removes the dropped-on group and grows
+  the dragged one.
+- Sorting groups of profiles: a word's only vowel, when it ends the word (CV, CCV …), now sorts
+  with the other word-final vowels (V#), as CVC's last consonant sorts with the final consonants.
+  It sorted with the first vowels of CVC, CVCV … (V1#C) until now. The first time V# is sorted,
+  these words join it as newcomers: number-named groups are renamed apart, and their named groups
+  are heard once more, pooled. A word moving between CV and CVC no longer keeps its vowel's
+  verification (the vowel is in a different place). Letter items from these groups may be sent
+  back to letter sorting if their letter now holds another V# group.
+
+# Version 1.15.66 (2026-12-03)
+
+Confirmed by Kent (2026-12-03):
+- Sort page: the word being sorted shows its picture again when sorting groups of profiles. It
+  showed one only if something had already loaded it, and pooled sorting skips the slice's picture
+  preload; it now loads its own, as the group buttons do.
+
+# Version 1.15.65 (2026-12-03)
+
+Kent confirmed every 1.15.62 and 1.15.63 "Awaiting verification" entry (now listed as Confirmed there).
+
+Confirmed by Kent (2026-12-03):
+- Letters page: after dragging one letter onto another, the kept letter's row stays where it was,
+  instead of moving to the end of the list.
+- Sorting groups of profiles now pools the "same vowels/consonants" checks (V1=V2, C1=C2,
+  V1=V2=V3 …) across every profile where the compared slots are separated by the other type
+  (CVCV, VCV, CVCVC; CVC for C1=C2). Where two compared slots touch (CVV: a long vowel; CCV), the
+  check stays unpooled, sorted one profile at a time. These checks still come after the single
+  segments. As with any new pool, groups that were verified per profile are heard once more,
+  pooled.
+- Sorting groups of profiles, the letter pages offer a group only when it is verified across its
+  whole pool. A group verified in one profile but not yet in another put its verified part on the
+  letter pages, and "Reverify this group" on it did nothing, because the pool as a whole wasn't
+  verified (V2 'o').
+- Renaming a group no longer fails ("'StatusDict' object has no attribute '_task'") when no task
+  has been set on the status yet. The pooled pair-rename added in 1.15.63 asked for the task
+  unconditionally; three tests caught it (status rename, tone rename after a rebuild, tone
+  transcription submit). The test suite passes.
+
 # Version 1.15.64 (2026-12-01)
 
 Confirmed by Kent (2026-12-01):
@@ -37,7 +101,7 @@ Confirmed by Kent (2026-12-01):
   those words' verification was never read back from LIFT, and every group with such a word (here
   d, n, t) read unverified after each join. Any Cn/Vn is now a check.
 
-Awaiting verification:
+Confirmed by Kent (2026-12-03):
 - Webview: after naming letters, the update of group names and forms never ran — the wait showed
   "<generator object …>" and the flow cycled through blank pages. Its wait-and-work call took its
   two arguments in the opposite order from tkinter's and every caller's.
@@ -96,7 +160,7 @@ Confirmed by Kent (2026-12-01):
   line says so meanwhile). A 389-word CVC profile group took ~90s behind the wait. Known: the page
   flashes as each batch arrives.
 
-Awaiting verification:
+Confirmed by Kent (2026-12-03):
 - Pooled sorting, 'Not …' on a word: it was 'Not {page profile}' and removed the word from the
   PAGE's profile, so a word from another profile in the pool ('ewe') kept coming back. It now
   removes the word from its own profile, and names the EDGE the word really has ('consonant

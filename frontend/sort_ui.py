@@ -449,22 +449,21 @@ class SortPresenter(PresenterBase):
                            sticky='nw', border=True)
         self._hold_place(runwindow_frame, sortitem)
         l = ui.Label(sortitem, text=text, font='readbig', sticky='w')
-        img = getattr(sense, 'image', None)
-        if img:
-            try:
-                _k = self._fit_key(img, (l.theme.scale, 65, 'height'))
-                img.scale(_k[0], pixels=_k[1], scaleto=_k[2])
-                img._scaled_key = _k
-                scaled = getattr(img, 'scaled', None)
-            except Exception as e:
-                log.info(f"Couldn't scale image for {sense.id}: {e}")
-                scaled = None
-            # A missing/corrupt file can load without raising but yield no
-            # scaled bitmap: sorting just shows NO image (word collection
-            # shows its 'no image' placeholder via ImageFrame instead).
-            if scaled is not None:
-                l['image'] = scaled
-                l['compound'] = 'left'
+        # LOAD it here, as the group buttons and verify rows do: this used only a
+        # sense.image something else had already loaded (the slice preloader),
+        # and pooled sorting skips that preload, so most words came up with no
+        # picture (Kent 2026-12-03, "presentation doesn't show images?").
+        try:
+            scaled = self.set_sense_illustration(sense)
+        except Exception as e:
+            log.info(f"Couldn't load/scale image for {sense.id}: {e}")
+            scaled = None
+        # A missing/corrupt file can load without raising but yield no
+        # scaled bitmap: sorting just shows NO image (word collection
+        # shows its 'no image' placeholder via ImageFrame instead).
+        if scaled is not None:
+            l['image'] = scaled
+            l['compound'] = 'left'
         l.wrap()
         self._drag_to_sort([sortitem, l])
         # `|>` / `[|>]` beside the word being sorted (Kent 2026-11-05). A
@@ -500,7 +499,8 @@ class SortPresenter(PresenterBase):
                             buttonframe.task, sense, on_applied=advance))
             elif (getattr(buttonframe, 'cvt', None) != 'σ'
                     and not getattr(buttonframe, 'macrosort', False)
-                    and buttonframe.program.slices.profile()):
+                    and buttonframe.program.slices.profile()
+                    and buttonframe.task.offers_not_profile()):
                 # SEGMENTAL/TONE: 'Not {profile}' on the word (Kent 2026-08-31).
                 # Same gesture the verify page already offers
                 # (sorting_engine's `elif profile:` menu item) and the same
