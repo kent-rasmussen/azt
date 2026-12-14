@@ -473,14 +473,18 @@ class OrderAlphabetUI(ui.Window):
                     r=2,sticky='news')
         q.lift()
     def show_sort_data(self):
-        # Hide the syllable-prep checks (#C/C#/syls and their -slice variants —
-        # six keys total) from this orthography-focused view; they're sort
-        # bookkeeping, not word data. Mirrors the board's _is_syl_prep filter.
+        # Hide the syllable-prep checks (#_/_#/syls and their -slice variants)
+        # from this orthography-focused view; they're sort bookkeeping, not
+        # word data. Mirrors the board's _is_syl_prep filter. Legacy
+        # '#C-slice'/'C#-slice' are hidden too, but NOT '#C'/'C#' themselves:
+        # those are LOCATION groups now, i.e. word data (Kent 2026-12-04:
+        # primitives renamed #C→#_, C#→_#).
         p=self.program.params
         def _is_syl_prep(name):
             base=str(name).rsplit('-',1)[0] if '-' in str(name) else name
             return p.is_syllable_primitive_check(name) or \
-                   p.is_syllable_primitive_check(base)
+                   p.is_syllable_primitive_check(base) or \
+                   str(name) in ('#C-slice','C#-slice')
         title=_("Printed chart examples")
         text=_("Printed chart with these examples:")+'\n'
         text_list=[f"{k}: {self.exobjs[k].annotations_to_update(exclude=_is_syl_prep)}"

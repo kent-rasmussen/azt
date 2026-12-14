@@ -771,11 +771,41 @@ class SliceDict(dict):
             return self._senses #this is always the current slice
         ps=kwargs.get('ps',self._ps)
         profile=kwargs.get('profile',self._profile)
+        from backend.core import locations
+        if locations.CLASS.match(profile or ''):
+            # A CLASS ('C1C'): words with no profile yet, by their primitives —
+            # pool members at the edges their class settles (Kent 2026-12-03/04).
+            return self.class_senses(ps).get(profile,[])
         if ps in self._profilesbysense and profile in self._profilesbysense[ps]:
             return self._profilesbysense[ps][profile]
             # return list(self._profilesbysense[ps][profile]) #specified slice
         else:
             return []
+    def class_senses(self,ps=None,rebuild=False):
+        """{class ('C1C'): [senses]} of `ps`'s words with NO confirmed profile whose
+        primitives (#_, syls, _#) are all known — the words that join the edge pools
+        without a profile (Kent 2026-12-03/04). Not a profile slice: kept out of
+        _profilesbysense so profile lists, tone, reports and the board don't see it.
+        Cached per ps; rebuilt with rebuild=True (resync_from_db does)."""
+        from backend.core import locations
+        cache=self.__dict__.setdefault('_class_senses',{})
+        if rebuild:
+            cache.clear()
+        if ps is None:
+            ps=self._ps
+        if ps not in cache:
+            ftype=self.program.params.ftype()
+            out={}
+            for s in self.program.db.sensesbyps.get(ps,[]) if hasattr(
+                                        self.program.db,'sensesbyps') else []:
+                profile=s.cvprofilevalue(ftype)
+                if profile and profile!='Invalid':
+                    continue
+                cls=locations.class_name(*s.primitives(ftype))
+                if cls:
+                    out.setdefault(cls,[]).append(s)
+            cache[ps]=out
+        return cache[ps]
     def in_current(self,sense):
         """Is `sense` in the current slice? What a sameSort set is narrowed by
         (samesort.SameSort.members): where the data is sliced by ps (and
@@ -815,6 +845,8 @@ class SliceDict(dict):
         In place: ProfileAnalyzer.profilesbysense shares the per-ps dicts. Ad hoc
         slices and the ps/profile priority orders are left as they are."""
         db=self.program.db
+        # profiles changed: who has none, too — dropped here, rebuilt when asked
+        self.__dict__.get('_class_senses',{}).clear()
         fresh=getattr(db,'sensesbyps_profile',None)
         if fresh is None:
             return
@@ -1001,7 +1033,8 @@ class SyllableSliceDict(object):
     truth — membership (<check> annotation) and confirmation (verification field)
     — is all in the LIFT. See docs/adr/0001-syllable-slice-index-ephemeral.md.
     """
-    CHECKS=('#C','C#','syls')
+    # (Kent 2026-12-04: primitives renamed #C→#_, C#→_#)
+    CHECKS=(lift.Sense.PRIMITIVE_INITIAL,lift.Sense.PRIMITIVE_FINAL,'syls')
     SEP='␟' #unit-separator: joins group+slice into a synthetic id, collision-free
 
     def __init__(self,program,ps,ftype):
@@ -1354,9 +1387,9 @@ class SyllableSliceDict(object):
         profile=sense.cvprofilevalue(self.ftype)
         if not profile or profile=='Invalid':
             return None
-        if check=='#C':
+        if check==lift.Sense.PRIMITIVE_INITIAL:
             return params.word_initial(profile)
-        if check=='C#':
+        if check==lift.Sense.PRIMITIVE_FINAL:
             return params.word_final(profile)
         if check=='syls':
             return str(params.syllable_count(profile))
@@ -1711,7 +1744,7 @@ class StatusDict(dict):
         stay as tie-breaks, so groups of equal size keep the related-patterns
         order and the list doesn't reshuffle between rebuilds.
 
-        The syllable PRIMITIVES keep the old order deliberately: '#C'/'C#' are
+        The syllable PRIMITIVES keep the old order deliberately: '#_'/'_#' are
         'C' before 'V', and 'syls' must stay numeric — neither reads better by
         popularity. Counts come from the same source the buttons display
         (`examples.getexamples`), so the order can't disagree with the numbers
@@ -1875,7 +1908,7 @@ class StatusDict(dict):
                         todo.extend([i[0] for i in thispsdict[s]])
             else:
                 # No theoretical list exists for this cvt: the syllable 'S'
-                # primitives ('#C', 'C#', 'syls') take their groups from the node,
+                # primitives ('#_', '_#', 'syls') take their groups from the node,
                 # not from the segment inventory. Empty is the honest start — the
                 # union below then yields exactly the current groups, instead of
                 # reaching it with `todo` unbound (Kent 2026-08-21, selecting a
@@ -2031,6 +2064,7 @@ class StatusDict(dict):
     def cull(self):
         """This iterates across the whole dictionary, and removes empty nodes.
         Only do this when you're cleaning up, not about to start new work."""
+        from backend.core import locations as _locations
         ts=list(self)
         for t in ts:
             pss=list(self[t])
@@ -2055,8 +2089,13 @@ class StatusDict(dict):
                     # returning to Citation didn't give us back our data."
                     #   The same reasoning as the `is not None` test beside it:
                     # cull only deletes what it can positively show is empty.
+                    # A CLASS ('C2V') under C/V is a pool member for words with no
+                    # profile yet (Kent 2026-12-04): never in ps_profiles, so this
+                    # deleted it every lap — its verified groups with it, and the
+                    # pool re-offered a one-word group forever ('ay', 2026-12-04).
                     if (t!='σ' and members is not None and members.get(ps)
-                            and profile not in members[ps]):
+                            and profile not in members[ps]
+                            and not _locations.CLASS.match(str(profile))):
                         del self[t][ps][profile]
                         continue
                     checks=list(self[t][ps][profile]) #actual, not theoretical

@@ -42,10 +42,11 @@ def test_a_saved_S_is_read_as_sigma():
 
 def test_the_status_key_migrates_once():
     settings = pytest.importorskip('settings')
-    st = {'S': {'*': {'whole-word': {'#C': {'done': ['C']}}}}, 'V': {}}
+    # (Kent 2026-12-04: primitives renamed #C→#_, C#→_#)
+    st = {'S': {'*': {'whole-word': {'#_': {'done': ['C']}}}}, 'V': {}}
     assert settings.migrate_syllable_tier_code(st) is True
     assert 'S' not in st
-    assert st['σ']['*']['whole-word']['#C']['done'] == ['C']
+    assert st['σ']['*']['whole-word']['#_']['done'] == ['C']
     assert st['V'] == {}
     assert settings.migrate_syllable_tier_code(st) is False, "idempotent"
 

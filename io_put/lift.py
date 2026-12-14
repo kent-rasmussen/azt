@@ -3083,7 +3083,21 @@ class Form(Node):
                                                         'value':value})
         else:
             return None
-    # --- ASR draft storage (ADR 0002) ---------------------------------------
+    def removeannotation(self,name):
+        """Remove the annotation `name` from this form entirely — the element,
+        not just its value (annotationvalue(name,'') leaves an empty
+        <annotation name=…/> behind). True if one was removed. Added for the
+        primitive key migration (Kent 2026-12-04: primitives renamed #C→#_,
+        C#→_#)."""
+        a=self.annotations.pop(name,None)
+        if a is None:
+            return False
+        try:
+            self.remove(a) # pull object from XML
+        except ValueError:
+            pass
+        return True
+    # --- ASR draft storage (ADR 0002)---------------------------------------
     # The <analang>-x-audio form carries ASR transcription drafts as its own
     # annotations, keyed by ASR repo (provenance):
     #     {repo}       -> postprocessed transcription text
@@ -3332,6 +3346,14 @@ class FormParent(Node):
                         f"can't apply {value=} (only {self.forms.keys()})")
         except Exception as e:
             log.error("annotationvaluebylang Exception! ({})".format(e))
+    def annotationremovebylang(self,lang,name):
+        """Remove annotation `name` from this field's `lang` form (the whole
+        element). True if one was removed; False when absent."""
+        lang=self.getlang(lang)
+        try:
+            return self.forms[lang].removeannotation(name)
+        except KeyError:
+            return False
     def checkforsecondchildanylang(self,lang):
         if len(self.findall('form')) > 1:
             log.error("{} node in entry {} has multiple forms. "
@@ -3996,18 +4018,61 @@ class Sense(Node,FieldParent):
         return self.ps.myvalue(value)
     def tonevaluedict(self):
         return {f: self.examples[f].tonevalue() for f in self.examples}
+    # EDGE GROUPS ARE NAMED BY PLACE (Kent 2026-12-04). A word's edge segments keep
+    # their sort group under the LOCATION ('#C', 'C#', '#V', 'V#', 'C1#V', 'V1#C';
+    # backend/core/locations.py), not the check that sorts it in its profile (C1, C2 of
+    # CVC): the name stays put when the profile changes, and a word with no profile yet
+    # has one. Readers and writers still ask by check name ('C2' on CVC); these map it.
+    # A check-named annotation written before (legacy) is read where the location has
+    # none, and goes on the next write.
+    def _edge_annotation_name(self,ftype,name):
+        """The location `name` (a single-segment check, 'C2') sorts at this word's
+        edge, under its current profile; None when it isn't an edge check here."""
+        L=self._pool_locations()
+        if not name or not L.SINGLE_CHECK.match(name):
+            return None
+        profile=self.cvprofilevalue(ftype)
+        if not profile or profile=='Invalid':
+            return None
+        return L.edge_checks(profile).get(name)
+    def _legacy_primitive(self,ftype,lang,loc,value):
+        """'#C'/'C#' still holding the old PRIMITIVE (C/V, before the rename to #_/_#):
+        not a group."""
+        if loc not in ('#C','C#') or value not in ('C','V'):
+            return False
+        prim=self.PRIMITIVE_INITIAL if loc=='#C' else self.PRIMITIVE_FINAL
+        return not self._rawannotation(ftype,lang,prim)
+    def _rawannotation(self,ftype,lang,name,value=None):
+        try:
+            return self.ftypes[ftype].annotationvaluebylang(lang,name,value)
+        except KeyError:
+            return None
     def annotationvaluedictbyftypelang(self,ftype,lang):
         try:
-            return self.ftypes[ftype].annotationvaluedictbylang(lang)
+            d=self.ftypes[ftype].annotationvaluedictbylang(lang)
         except KeyError:
             # log.info("No {} type to pull annotation dict from".format(ftype))
             return {}
+        profile=self.cvprofilevalue(ftype) if d else None
+        if not profile or profile=='Invalid':
+            return d
+        d=dict(d)
+        for check,loc in self._pool_locations().edge_checks(profile).items():
+            v=d.get(loc)
+            if v and not self._legacy_primitive(ftype,lang,loc,v):
+                d[check]=d.pop(loc)
+            elif loc in d and loc not in ('#C','C#'):
+                d.pop(loc) # empty: the check (legacy) answers, if it has a value
+        return d
     def annotationkeysbyftypelang(self,ftype,lang):
         try:
-            return self.ftypes[ftype].annotationkeysbylang(lang)
+            keys=self.ftypes[ftype].annotationkeysbylang(lang)
         except KeyError:
             # log.info("No {} type to pull annotation dict from".format(ftype))
             return []
+        if not keys:
+            return keys
+        return list(self.annotationvaluedictbyftypelang(ftype,lang))
     def nodebyftype(self,ftype):
         """The form node for `ftype`: the app's CODE ('lc', 'pl') through
         `ftypes`, or else EXACTLY the entry field of that NAME ('Plural').
@@ -4073,12 +4138,29 @@ class Sense(Node,FieldParent):
         # except KeyError:
         #     pass
             # log.info("No {} type ({})".format(ftype,self.ftypes))
-    def annotationvaluebyftypelang(self,ftype,lang,name,value=None):
+    def annotationvaluebyftypelang(self,ftype,lang,name,value=None,raw=False):
+        """An annotation on `ftype`'s form. An EDGE check's group ('C2' on CVC) is
+        read and written under its location ('C#'); see _edge_annotation_name.
+        raw=True: exactly `name`."""
+        loc=None if raw else self._edge_annotation_name(ftype,name)
+        if not loc:
+            return self._rawannotation(ftype,lang,name,value)
+        if value is None:
+            v=self._rawannotation(ftype,lang,loc)
+            if v and not self._legacy_primitive(ftype,lang,loc,v):
+                return v
+            return self._rawannotation(ftype,lang,name) # written before (legacy)
+        out=self._rawannotation(ftype,lang,loc,value)
+        if self._rawannotation(ftype,lang,name) is not None:
+            self.annotationremovebyftypelang(ftype,lang,name) # the legacy copy goes
+        return out
+    def annotationremovebyftypelang(self,ftype,lang,name):
+        """Remove the annotation exactly named `name` (no edge-location mapping)
+        from `ftype`'s `lang` form. True if one was removed."""
         try:
-            return self.ftypes[ftype].annotationvaluebylang(lang,name,value)
+            return self.ftypes[ftype].annotationremovebylang(lang,name)
         except KeyError:
-            # log.info("No {} type to pull annotation from".format(ftype))
-            pass
+            return False
     def get_word_list_n(self):
         if self.db.word_list_field_name in self.fields:
             self.word_list_n=self.fields[self.db.word_list_field_name].textvaluebylang()
@@ -4331,95 +4413,137 @@ class Sense(Node,FieldParent):
                 #prep primitives (#C/C#/syls) CONSTRAIN the profile (the user's
                 #sort determines it), so their verification can't be keyed by it
                 #(nor by ps).
-    EDGE_VPROFILE='__edge__' #internal sentinel: route to the profile-INDEPENDENT
-                #'<ftype> edge verification' field (location codes '#C=p', 'C#=t' …;
-                #backend/core/locations.py, Kent 2026-12-03).
+    POOL_VPROFILE='__pool__' #internal sentinel: route to the profile-INDEPENDENT
+                #'<ftype> pool verification' field (location codes '#C=p', 'C#=t',
+                #'V2#C=e' …; backend/core/locations.py, Kent 2026-12-03/04).
+    PRIMITIVE_INITIAL='#_' #syllable-prep primitives (Kent 2026-12-04: the key says
+    PRIMITIVE_FINAL='_#'   #WHERE, the value C/V says WHAT; '#C', 'C#', '#V', 'V#'
+                           #are the segments' own groups now). Were '#C' and 'C#'.
     def verificationkey(self,profile,ftype):
         if ftype in ['alphabet', 'alpha']:
             return f'{ftype} verification'
         elif profile == self.PRIMITIVE_VPROFILE:
             return f'{ftype} primitive verification'
-        elif profile == self.EDGE_VPROFILE:
-            return f'{ftype} edge verification'
+        elif profile == self.POOL_VPROFILE:
+            return f'{ftype} pool verification'
         else:
             return f'{profile} {ftype} verification'
     @staticmethod
-    def _edge_locations():
+    def _pool_locations():
         from backend.core import locations #pure; lazily, so io_put loads alone
         return locations
-    def _edges_apply(self,profile,ftype):
-        """Does `profile`'s verification share the edge field? A CV profile with an
-        edge check does; sentinels, ad hoc slices, profile classes and the alphabet
-        don't."""
+    def _pool_applies(self,profile,ftype):
+        """Does `profile`'s verification share the pool field? A CV profile with a
+        located check does. Profile CLASSES ('C1C') do NOT: '<class> <ftype>
+        verification' is the σ profile sort's own field; the pool code reads a
+        class's words through classverification instead. Sentinels, ad hoc slices
+        and the alphabet don't either."""
         if (not profile or ftype in ['alphabet','alpha']
-                or profile in (self.PRIMITIVE_VPROFILE,self.EDGE_VPROFILE)):
+                or profile in (self.PRIMITIVE_VPROFILE,self.POOL_VPROFILE)):
             return False
-        L=self._edge_locations()
-        return L.reduce(profile) is not None and bool(L.edge_checks(profile))
-    def _edge_primitives(self,ftype):
+        L=self._pool_locations()
+        return L.reduce(profile) is not None and bool(L.pool_checks(profile))
+    def classverification(self,cls,ftype,value=None):
+        """A word with NO profile yet, in the edge pools by its class ('C1C'): its
+        pool codes for the locations the class settles, as 'loc=group' (the class's
+        checks are its locations). With `value` (such a list), store exactly those
+        locations from it. Never reads or writes the σ '<class> <ftype>
+        verification' field."""
+        L=self._pool_locations()
+        places=L.class_locations(cls)
+        if value is not None:
+            stored=self.poolverification(ftype,valid_only=False)
+            given={}
+            for code in value:
+                name,sep,group=str(code).rpartition('=')
+                if sep and name in places:
+                    given[name]=group
+            for loc in places:
+                if loc in given:
+                    stored[loc]=given[loc]
+                else:
+                    stored.pop(loc,None)
+            self.poolverification(ftype,value=stored)
+        pool=self.poolverification(ftype)
+        return ['{}={}'.format(l,pool[l]) for l in places if pool.get(l)]
+    def primitives(self,ftype):
+        """(#_, syls, _#) — the syllable-prep primitives, 'C'/'V', a count, 'C'/'V'."""
         analang=getattr(getattr(self,'db',None),'analang',None)
         if not analang:
-            return None,None
-        return (self.annotationvaluebyftypelang(ftype,analang,'#C'),
-                self.annotationvaluebyftypelang(ftype,analang,'C#'))
-    def _edge_ok(self,ftype):
-        initial,final=self._edge_primitives(ftype)
-        L=self._edge_locations()
+            return None,None,None
+        av=self.annotationvaluebyftypelang
+        return (av(ftype,analang,self.PRIMITIVE_INITIAL),av(ftype,analang,'syls'),
+                av(ftype,analang,self.PRIMITIVE_FINAL))
+    def _pool_ok(self,ftype):
+        initial,_syls,final=self.primitives(ftype)
+        L=self._pool_locations()
         return lambda loc: L.edge_ok(loc,initial,final)
-    def edgeverification(self,ftype,value=None,valid_only=True):
-        """{edge location: group} from the '<ftype> edge verification' field; with
-        `value` ({location: group}), store exactly that (empty removes the field).
-        valid_only: leave out locations the word's primitives no longer give it."""
+    def poolverification(self,ftype,value=None,valid_only=True):
+        """{location: group} from the '<ftype> pool verification' field; with `value`
+        ({location: group}), store exactly that (empty removes the field). valid_only:
+        leave out edge locations the word's primitives no longer give it."""
         if value is not None:
-            self._rawverificationtextvalue(self.EDGE_VPROFILE,ftype,
+            self._rawverificationtextvalue(self.POOL_VPROFILE,ftype,
                     value=['{}={}'.format(l,g) for l,g in value.items() if g] or [])
         out={}
-        for code in self._rawverificationtextvalue(self.EDGE_VPROFILE,ftype):
+        for code in self._rawverificationtextvalue(self.POOL_VPROFILE,ftype):
             name,sep,group=str(code).rpartition('=')
             if sep and group:
                 out[name]=group
         if valid_only:
-            ok=self._edge_ok(ftype)
+            ok=self._pool_ok(ftype)
             out={l:g for l,g in out.items() if ok(l)}
         return out
-    def prune_edge_verification(self,ftype):
-        """Drop edge codes for locations the word's primitives no longer give it (C_1_C
-        → C_1_V: its C# code goes; #C stays). Returns the codes dropped."""
-        everything=self.edgeverification(ftype,valid_only=False)
-        valid=self.edgeverification(ftype)
-        gone=['{}={}'.format(l,g) for l,g in everything.items() if l not in valid]
+    def prune_pool_verification(self,ftype):
+        """Drop pool codes for locations the word no longer has: not in its profile, or
+        (with no profile) not in the class its primitives make, or at an edge its
+        primitives no longer give (C_1_C → C_1_V: its C# code goes; #C stays). Nothing
+        is dropped for a word whose locations can't be told. Returns what went."""
+        everything=self.poolverification(ftype,valid_only=False)
+        if not everything:
+            return []
+        initial,syls,final=self.primitives(ftype)
+        profile=self.cvprofilevalue(ftype)
+        if profile=='Invalid':
+            profile=None
+        has=self._pool_locations().locations_of_word(profile,initial,final,syls)
+        if has is None:
+            return []
+        gone=['{}={}'.format(l,g) for l,g in everything.items() if l not in has]
         if gone:
-            self.edgeverification(ftype,value=valid)
+            self.poolverification(ftype,value={l:g for l,g in everything.items()
+                                                if l in has})
         return gone
     def clear_profile_verification(self,profile,ftype):
-        """Empty one profile's OWN verification field, leaving the edge field: edge
-        codes stand on the word's primitives, not on its profile (a profile change
-        or 'Not …' keeps every edge the primitives still give)."""
+        """Empty one profile's OWN verification field, leaving the pool field: pool
+        codes stand on where the word's segments are, not on its profile (a profile
+        change or 'Not …' keeps every location the word still has)."""
         if self.verificationkey(profile,ftype) in self.fields:
             self._rawverificationtextvalue(profile,ftype,value=[])
     def verificationtextvalue(self,profile,ftype,lang=None,value=None,raw=False):
         """A profile's verification codes ('C1=p', 'V1=V2=a' …), as a list.
-        EDGE CHECKS (those sorting #C, #V, C#, V#, C1#V, V1#C in this profile) live in
-        the word's ONE edge field as location codes, not in the profile's field (Kent
-        2026-12-03); this reads them back under the profile's check names, and a
-        write sends them there — so callers see one list, as before. raw=True: the
-        profile field alone, as stored."""
-        if raw or not self._edges_apply(profile,ftype):
+        LOCATED CHECKS (every check that sorts a pooled location in this profile) live
+        in the word's ONE pool field as location codes, not in the profile's field
+        (Kent 2026-12-03/04); this reads them back under the profile's check names,
+        and a write sends them there — so callers see one list, as before. raw=True:
+        the profile field alone, as stored."""
+        if raw or not self._pool_applies(profile,ftype):
             return self._rawverificationtextvalue(profile,ftype,lang=lang,value=value)
-        L=self._edge_locations()
+        L=self._pool_locations()
         if value is not None:
-            keep,edge=L.split_codes(profile,list(value))
-            stored=self.edgeverification(ftype,valid_only=False)
-            for loc in set(L.edge_checks(profile).values()):
-                if loc in edge:
-                    stored[loc]=edge[loc]
+            keep,pool=L.split_codes(profile,list(value))
+            stored=self.poolverification(ftype,valid_only=False)
+            for loc in set(L.pool_checks(profile).values()):
+                if loc in pool:
+                    stored[loc]=pool[loc]
                 else:
                     stored.pop(loc,None)
-            self.edgeverification(ftype,value=stored)
-            self._rawverificationtextvalue(profile,ftype,lang=lang,value=keep or [])
+            self.poolverification(ftype,value=stored)
+            if keep or self.verificationkey(profile,ftype) in self.fields:
+                self._rawverificationtextvalue(profile,ftype,lang=lang,value=keep or [])
         return L.merge_codes(profile,
                     self._rawverificationtextvalue(profile,ftype,lang=lang),
-                    self.edgeverification(ftype),ok=self._edge_ok(ftype))
+                    self.poolverification(ftype),ok=self._pool_ok(ftype))
     def _rawverificationtextvalue(self,profile,ftype,lang=None,value=None):
         """value here is the list of verification codes, stored as a string.
         Without lang arg, value must be sent as a kwarg.
@@ -4456,11 +4580,13 @@ class Sense(Node,FieldParent):
             return []
     def primitiveverification(self,ftype,value=None):
         """Profile- and ps-INDEPENDENT verification codes for the syllable-prep
-        primitives (#C/C#/syls), in the '<ftype> primitive verification' field.
+        primitives (#_/_#/syls), in the '<ftype> primitive verification' field.
         The primitives CONSTRAIN the profile (the user's sort determines it), so
         their confirmation can't be keyed by profile (nor ps). Reuses the standard verification storage so prep
         status is LIFT-durable and reconstructed from it, like the segmental
-        checks. Codes look like '#C=C' / 'C#=V' / 'syls=2'."""
+        checks. Codes look like '#_=C' / '_#=V' / 'syls=2' (Kent 2026-12-04:
+        primitives renamed #C→#_, C#→_#; ProfileAnalyzer.migrate_primitive_keys
+        rewrites the old '#C=…'/'C#=…' codes on load)."""
         return self.verificationtextvalue(self.PRIMITIVE_VPROFILE,ftype,value=value)
     def getcvverificationkeys(self,ftype):
         profile=self.cvprofilevalue(ftype=ftype)
@@ -4546,7 +4672,7 @@ class Sense(Node,FieldParent):
         # exclude: optional predicate(annotation_name)->bool; matching keys are
         # dropped from the displayed annotation dict (the stored data is
         # untouched). Used by the alphabet-chart "printed examples" notice to
-        # hide the syllable-prep checks (#C/C#/syls and their -slice variants).
+        # hide the syllable-prep checks (#_/_#/syls and their -slice variants).
         def _annos(form):
             d=form.annotationvaluedict()
             if exclude:

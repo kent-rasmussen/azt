@@ -118,7 +118,9 @@ def equality_location(profile, check):
 
 def check_location(profile, check):
     """The location a profile's check sorts (C2 of CVC → 'C#'; V1=V2 of CVCV → 'V1=V2 apart');
-    None if it has none."""
+    None if it has none. A class ('C1C': words with no profile yet) sorts its locations by name."""
+    if CLASS.match(profile or ''):
+        return check if check in class_locations(profile) else None
     if EQUAL_CHECK.match(check or ''):
         return equality_location(profile, check)
     i = segment_index(profile, check)
@@ -150,29 +152,70 @@ def checks_of(profile):
     return out
 
 
-# EDGE VERIFICATION (Kent 2026-12-03). A word's edge segments are verified in ONE field that no
-# profile names, '<ftype> edge verification', as LOCATION codes ('#C=p', 'C#=t', 'V#=a', 'C1#V=n',
-# 'V1#C=e'). A code stands while the word's primitives (#C, C#) still give it that location, so a
-# profile change keeps it — C_1_C → C_1_V is a real change for C#, and for nothing else. Profile
-# fields keep only the codes that need the profile. Sense.verificationtextvalue merges the two, so
-# callers still read and write check codes ('C2=t' on CVC).
+# POOL VERIFICATION (Kent 2026-12-03/04). Every segmental check that sorts a LOCATION is verified in
+# ONE field per word that no profile names, '<ftype> pool verification', as location codes ('#C=p',
+# 'C#=t', 'V#=a', 'V2#C=e', 'V1=V2 apart=a'). A code stands while the word still has that location:
+# its profile (or, with none, its #_/_# primitives for the EDGES) — so a profile change keeps what
+# stays in place (CVC → CVCVC keeps #C, V1#C and C#), and C_1_C → C_1_V is a real change for C#
+# alone. A profile's own field keeps only what has no location: unpooled checks (touching '='
+# slots, CVV's V1=V2) and tone codes. Sense.verificationtextvalue merges the two, so callers
+# still read and write check codes ('C2=t' on CVC).
 EDGES = ('#C', '#V', 'C#', 'V#', 'C1#V', 'V1#C')
+
+# A WORD WITH NO PROFILE YET joins the edge pools by its PROFILE CLASS, the name the σ sort
+# already uses: '<#_><syls><_#>' ('C1C'; params.compose_profile_class). Its checks ARE locations:
+# the edges its class settles (Kent 2026-12-03/04). Only the pool code reads a class that way;
+# the σ sort's own '<class> <ftype> verification' field is never touched.
+CLASS = re.compile(r'^([CV])(\d+)([CV])$')
+
+
+def class_name(initial, syls, final):
+    """'C1C' for primitives #_=C, syls=1, _#=C; None unless all three are known."""
+    if initial in ('C', 'V') and final in ('C', 'V') and str(syls or '').isdigit():
+        return '{}{}{}'.format(initial, int(syls), final)
+    return None
+
+
+def class_locations(cls):
+    """The edge locations a class settles, in order: its start (#C/#V), its first segment of the
+    other type where that is certainly not its last (V1#C, C1#V), and its end (C#/V#) where that
+    is certainly not its start. ('V1V' may be V or VV; 'V1C' may be VC or VCC: left out.)"""
+    m = CLASS.match(cls or '')
+    if not m:
+        return ()
+    b, n, e = m.group(1), int(m.group(2)), m.group(3)
+    out = ['#' + b]
+    if b == 'C' and not (n == 1 and e == 'V'):
+        out.append('V1#C')
+    if b == 'V' and n >= 2:
+        out.append('C1#V')
+    if not (n == 1 and b == 'V' and e == 'V'):
+        out.append(e + '#')
+    return tuple(out)
 
 
 @functools.lru_cache(maxsize=4096)
-def _edge_checks(profile):
-    return tuple((c, loc) for c, loc in checks_of(profile).items() if loc in EDGES)
+def _pool_checks(profile):
+    if CLASS.match(profile):
+        return tuple((loc, loc) for loc in class_locations(profile))
+    return tuple(checks_of(profile).items())
+
+
+def pool_checks(profile):
+    """{check: location} for every check of `profile` that sorts a location (a class's checks are
+    its locations). Cached: every verification read of a word asks."""
+    return dict(_pool_checks(profile or ''))
 
 
 def edge_checks(profile):
-    """{check: edge location} for the profile's checks that sort a word edge. (Cached: every
-    verification read of a word asks.)"""
-    return dict(_edge_checks(profile or ''))
+    """{check: location} for the profile's checks at a word EDGE (EDGES)."""
+    return {c: l for c, l in pool_checks(profile).items() if l in EDGES}
 
 
 def edge_ok(location, initial=None, final=None):
-    """Does a word whose primitives are #C=`initial`, C#=`final` ('C'/'V'; anything else is
-    unknown, so it doesn't count against) have this edge location?"""
+    """Could a word whose primitives are #_=`initial`, _#=`final` ('C'/'V'; anything else is
+    unknown, so it doesn't count against) have this location? Only the EDGES can be judged from
+    the primitives; any other location: yes (its profile decides)."""
     def agrees(value, want):
         return value not in ('C', 'V') or value == want
     if location in ('#C', 'V1#C'):
@@ -183,54 +226,73 @@ def edge_ok(location, initial=None, final=None):
         return agrees(final, 'C')
     if location == 'V#':
         return agrees(final, 'V')
-    return False
+    return True
+
+
+def _is_location_code_name(name, located):
+    """A name in a profile field that is a LOCATION, not a check: written there before the pool
+    field, beside its check code (pooled 'C#=t', 'V2#C=e', 'C2 CC_=d')."""
+    return name in located or '#' in name or name.endswith(APART) or name.endswith('_')
 
 
 def split_codes(profile, codes):
-    """A profile's verification list → (codes for the profile field, {edge location: group}).
-    Edge checks' codes become location codes; location codes already there for an edge (written
-    when edge codes lived in profile fields) are dropped in favour of their check code."""
-    edges = edge_checks(profile)
-    keep, edge = [], {}
+    """A profile's verification list → (codes for the profile field, {location: group}).
+    Located checks' codes become location codes; location codes already in the list (written
+    beside their check code before the pool field) are dropped in favour of the check code."""
+    checks = pool_checks(profile)
+    located = set(checks.values())
+    keep, pool = [], {}
     for code in codes:
         name, sep, group = code.rpartition('=')
-        if sep and name in edges:
-            edge[edges[name]] = group
-        elif sep and name in EDGES:
+        if sep and name in checks:
+            pool[checks[name]] = group
+        elif sep and _is_location_code_name(name, located):
             continue
         else:
             keep.append(code)
-    return keep, edge
+    return keep, pool
 
 
-def merge_codes(profile, profile_codes, edge, ok=None):
-    """The verification list a profile's readers see: its own field's codes, with each edge
-    check's code from `edge` ({location: group}) under the check's name. An edge check code
-    still in the profile field (written before the edge field) stands only where `edge` has
+def merge_codes(profile, profile_codes, pool, ok=None):
+    """The verification list a profile's readers see: its own field's codes, with each located
+    check's code from `pool` ({location: group}) under the check's name. A located check's code
+    still in the profile field (written before the pool field) stands only where `pool` has
     nothing for that location. `ok(location)`: False drops a location (the word's primitives no
-    longer give it); `edge` is expected to be filtered the same way already."""
-    edges = edge_checks(profile)
+    longer give it); `pool` is expected to be filtered the same way already."""
+    checks = pool_checks(profile)
+    located = set(checks.values())
     legacy, out = {}, []
     for code in profile_codes:
         name, sep, group = code.rpartition('=')
-        if sep and name in edges:
+        if sep and name in checks:
             legacy[name] = group
-        elif sep and name in EDGES:
+        elif sep and _is_location_code_name(name, located):
             continue
         else:
             out.append(code)
-    for check, loc in edges.items():
+    for check, loc in checks.items():
         if ok is not None and not ok(loc):
             continue
-        group = edge.get(loc, legacy.get(check))
+        group = pool.get(loc, legacy.get(check))
         if group:
             out.append('{}={}'.format(check, group))
     return out
 
 
+def locations_of_word(profile, initial=None, final=None, syls=None):
+    """The locations a word has now: its profile's (checked against its primitives at the edges),
+    or with no profile, its class's. None when that can't be told (no profile, primitives not
+    all known): then nothing should be dropped for it."""
+    if profile and (reduce(profile) is not None or CLASS.match(profile)):
+        return {l for l in pool_checks(profile).values() if edge_ok(l, initial, final)}
+    cls = class_name(initial, syls, final)
+    return set(class_locations(cls)) if cls else None
+
+
 def members(location, profiles):
-    """[(profile, check)] that a pooled `location` reads and writes, over `profiles`."""
-    return [(p, c) for p in profiles for c, loc in checks_of(p).items() if loc == location]
+    """[(profile, check)] that a pooled `location` reads and writes, over `profiles` (a class
+    row's check is the location itself)."""
+    return [(p, c) for p in profiles for c, loc in pool_checks(p).items() if loc == location]
 
 
 def parse_code(code):
@@ -300,12 +362,16 @@ def carry(current, fields, annotations):
             if not parsed or annotations.get(parsed[0]) != parsed[1]:
                 continue
             loc = check_location(profile, parsed[0])
+            if loc in EDGES:
+                continue  # named by place, verified in the pool field: nothing to carry
             if loc:
                 evidence.setdefault(loc, set()).add(parsed[1])
             if loc != mine.get(parsed[0]):
                 stale.add(parsed[0])
     add, set_ann = [], {}
     for check, loc in mine.items():
+        if loc in EDGES:
+            continue
         groups = evidence.get(loc, set())
         if check in verified or len(groups) != 1:
             continue

@@ -61,8 +61,13 @@ class Categories:
         loc=self.pooled_location(check,profile)
         if not loc:
             return check,profile
-        own=sense.cvprofilevalue(self.program.params.ftype())
-        mine=[c for c,l in locations.checks_of(own or '').items() if l==loc]
+        ftype=self.program.params.ftype()
+        own=sense.cvprofilevalue(ftype)
+        if (not own or own=='Invalid') and hasattr(sense,'primitives'):
+            # no profile yet: its CLASS ('C1C'), whose checks are its locations
+            # (Kent 2026-12-03/04: edge pools without a profile)
+            own=locations.class_name(*sense.primitives(ftype))
+        mine=[c for c,l in locations.pool_checks(own or '').items() if l==loc]
         if len(mine)!=1:
             log.info("pooled %s: sense %s (profile %r) has no check there; using %s/%s",
                      loc,getattr(sense,'id','?'),own,check,profile)
@@ -78,7 +83,18 @@ class Categories:
         bysense=getattr(self.program.slices,'_profilesbysense',None)
         if bysense is None: #no slice data: only what status has seen
             return pools.members(self.program.status,self.cvt,loc,ps=self.pool_ps(ps))
-        return pools.members_from_profiles(bysense,loc,ps=self.pool_ps(ps))
+        out=pools.members_from_profiles(bysense,loc,ps=self.pool_ps(ps))
+        # …and the words with NO profile yet, by class, at the edges their class
+        # settles (Kent 2026-12-03/04): member (ps, 'C1C', '#C').
+        if loc in locations.EDGES and hasattr(self.program.slices,'class_senses'):
+            want=self.pool_ps(ps)
+            for p in sorted(k for k,v in bysense.items() if isinstance(v,dict)):
+                if want!=pools.ALL and p!=want:
+                    continue
+                for cls,senses in sorted(self.program.slices.class_senses(p).items()):
+                    if senses and loc in locations.class_locations(cls):
+                        out.append((p,cls,loc))
+        return out
     def pool_senses_in_group(self,group,check=None,profile=None,ps=None):
         """Senses in `group` across the pool, each by its own check, within its own slice; None when
         not pooled (callers then use their slice as before)."""
@@ -134,8 +150,11 @@ class Categories:
                 log.info("Pooling: %s %s V1 was reconciled into V1#C; joining %s afresh",
                          ps,p,self.pooled_location(check,profile))
                 n[pools.MARK]=False
-        renames,unverify,mark=pools.plan_pooling(list(nodes.items()))
         vftype=self.verification_ftype()
+        for m,n in nodes.items():
+            if locations.CLASS.match(m[1]):
+                self.refresh_class_node(m,n,vftype)
+        renames,unverify,mark=pools.plan_pooling(list(nodes.items()))
         def words(m,group):
             ps,p,c=m
             return self.program.slices.inslice(self.getsensesingroup(c,group),ps=ps,profile=p)
@@ -143,7 +162,7 @@ class Categories:
             ps,p,c=m
             for old,new in table.items():
                 for s in words(m,old):
-                    was=self.verificationcode(check=c,group=old) in s.verificationtextvalue(p,vftype)
+                    was=self.verificationcode(check=c,group=old) in self.segverification(s,p,vftype)
                     self.setitemgroup(s,c,new)
                     if was:
                         self.modverification(s,p,c,self.verificationcode(check=c,group=new))
@@ -165,6 +184,28 @@ class Categories:
         if mark:
             st.store()
         return renames,unverify
+    def refresh_class_node(self,member,node,vftype=None):
+        """A class member's status node ((ps, 'C1C', '#C'): words with no profile yet)
+        from LIFT: its groups (the words' groups at the location), done (groups every
+        word of which carries the pool code), tosort (a word with no group there).
+        The status rebuild covers profiles only, so this runs when a pool starts."""
+        ps,cls,loc=member
+        vftype=vftype or self.verification_ftype()
+        senses=self.program.slices.senses(ps=ps,profile=cls)
+        bygroup={}
+        tosort=False
+        for s in senses:
+            g=self.getitemgroup(s,loc)
+            if g in ('',None,'None'):
+                tosort=True
+            else:
+                bygroup.setdefault(g,[]).append(s)
+        node['groups']=sorted(bygroup)
+        node['done']=[g for g,ss in sorted(bygroup.items())
+                      if all('{}={}'.format(loc,g) in self.segverification(s,cls,vftype)
+                             for s in ss)]
+        node['tosort']=tosort
+        return node
     def getsensesincheckgroup(self,**kwargs):
         check=kwargs.get('check',self.program.params.check())
         group=kwargs.get('group',self.program.status.group())
@@ -187,9 +228,9 @@ class Categories:
         assert not add or check in add
         pooled=self.pooled_checks(check) if add else () #before add is consumed below
         vftype=self.verification_ftype(check)
-        values=sense.verificationtextvalue(profile,vftype) #always returns list
+        values=self.segverification(sense,profile,vftype) #always returns list
         if add and not values:
-            v=sense.verificationtextvalue(profile,vftype,
+            v=self.segverification(sense,profile,vftype,
                         value=locations.sync_location_codes(profile,[add],pooled))
             return #if more complex, continue
         # EXACT match on the check part, not a substring one. A verification
@@ -217,7 +258,7 @@ class Categories:
         if add: #i.e., still, after switching out current values for changes
             values.append(add)
             added=add
-        v=sense.verificationtextvalue(profile,vftype,
+        v=self.segverification(sense,profile,vftype,
                         value=locations.sync_location_codes(profile,values,pooled))
     def pooled_checks(self,check):
         """[check] when verification is being done POOLED (a location across profiles), so its
@@ -225,6 +266,16 @@ class Categories:
         sorting one profile at a time. Nothing sorts pooled yet: the sort-page setting
         ("groups of profiles" / "single profiles") sets program.sorting_pooled when it is built."""
         return (check,) if getattr(self.program,'sorting_pooled',False) else ()
+    def segverification(self,sense,profile,vftype,value=None):
+        """A word's segmental verification list for `profile` (with `value`: set it).
+        A profile CLASS ('C1C') here is a word with no profile yet in the edge pools
+        (Kent 2026-12-03/04): its codes are its pool codes for the class's locations
+        (Sense.classverification) — never the σ sort's '<class> <ftype> verification'
+        field, which σ reads through verificationtextvalue as before."""
+        if (getattr(self,'cvt',None) in ('C','V')
+                and locations.CLASS.match(profile or '')):
+            return sense.classverification(profile,vftype,value=value)
+        return sense.verificationtextvalue(profile,vftype,value=value)
     def confirmverificationgroup(self,sense,profile,check):
         """This does the one field storing a list of verified values
         for all checks"""
@@ -234,7 +285,7 @@ class Categories:
                     "before making changes."))
         annogroup=self.getitemgroup(sense,check) #Segment or Tone
         vftype=self.verification_ftype(check)
-        vals=sense.verificationtextvalue(profile,vftype)
+        vals=self.segverification(sense,profile,vftype)
         # EXACT check match, for the same reason as modverification above.
         # The old `if check in i` was justified by "V1 must match V1=V2, if
         # present" — which is exactly backwards: a code's check part is
@@ -245,7 +296,7 @@ class Categories:
         # showed, because an NA code's check part is compound whenever the check
         # is (Kent 2026-07-31: "x=y=NA is NECESSARILY a compound check").
         curvalues=[i.split('=')[-1]  #last (value), if multiple
-                    for i in sense.verificationtextvalue(profile,vftype)
+                    for i in vals
                     if '='.join(i.split('=')[:-1])==check]
         nvals=len(set(curvalues))
         if nvals == 1:
@@ -404,12 +455,15 @@ class Categories:
         rm=self.verificationcode(check=check,group=group)
         profile=kwargs.get('profile',self.program.slices.profile())
         vftype=self.verification_ftype(check)
-        item.rmverificationvalue(profile,vftype,rm)
+        # (through segverification: a class row is a word with no profile yet)
+        left=self.segverification(item,profile,vftype)
+        if rm in left:
+            left=[c for c in left if c!=rm]
+            self.segverification(item,profile,vftype,value=left)
         # its location code goes with it (locations.with_location_codes)
-        left=item.verificationtextvalue(profile,vftype)
         synced=locations.sync_location_codes(profile,left)
         if synced!=left:
-            item.verificationtextvalue(profile,vftype,value=synced)
+            self.segverification(item,profile,vftype,value=synced)
         self.program.status.last('sort',update=True)
         self.program.examples.clear_cache(**kwargs) #anything should still be in kwargs
         if write:
@@ -495,7 +549,7 @@ class Categories:
                 code=self.verificationcode(check=c,group=g)
                 for s in self.program.slices.senses(ps=ps,profile=p):
                     if (self.getitemgroup(s,c)==g
-                            and code not in s.verificationtextvalue(p,vftype)):
+                            and code not in self.segverification(s,p,vftype)):
                         missing.append((p,c,getattr(s,'id','?'),
                                         s.cvprofilevalue(ftype)))
                 try:
@@ -545,7 +599,7 @@ class Categories:
         for i, sense in enumerate(senses):
             c,p=self.word_slot(sense,check,profile) #its own, when pooled
             verified=(self.verificationcode(check=c,group=x)
-                        in sense.verificationtextvalue(p,vftype))
+                        in self.segverification(sense,p,vftype))
             self.marksortgroup(sense, y, updateverification=verified,
                                 **kwargs)
             yield i * 50 // n  # 0-50 for marksortgroup phase

@@ -22,19 +22,39 @@
 # Version 1.15.68 (2026-12-03)
 
 Awaiting verification:
-- **Edge verification has its own field.** A word's edge segments — first consonant or vowel,
-  final consonant or vowel, the first consonant of a vowel-initial word, the first vowel of a
-  consonant-initial word — are verified in one field per word, `<form> edge verification`, as
-  location codes (`#C=k`, `C#=n`, `V#=a`, `C1#V=n`, `V1#C=a`). Profile fields keep only what
-  needs the profile (inner segments, "same vowels/consonants" checks, tone codes). Everything
-  that reads or writes verification still sees one list per profile, so sorting, verifying,
-  status, letters and the form rebuild are unchanged in use.
-- An edge code stands while the word's syllable-prep values (#C, C#) still give it that place:
-  a profile change keeps it (CV → CVC keeps the first consonant; CVC → CVCVC keeps the final
-  one), and changing a word's final from consonant to vowel drops only its final-consonant code.
-  "Not …" on a word now clears only its profile's own codes; its other edges stay verified.
-- On load, edge codes still in profile fields move to the edge field (once), and edge codes for
-  a place the word no longer has are dropped. The log says how many.
+- **Pooled verification has its own field.** Every check that sorts a place in the word (first or
+  last consonant or vowel, the first vowel of a consonant-initial word, inner places like the
+  second vowel, and the "same vowels/consonants" checks whose slots are apart) is verified in one
+  field per word, `<form> pool verification`, by place (`#C=k`, `C#=n`, `V2#C=e`,
+  `V1=V2 apart=a`). A profile's own field keeps only what has no place: "same" checks whose slots
+  touch (CVV's V1=V2) and tone codes. Everything that reads or writes verification still sees one
+  list per profile, so sorting, verifying, status, letters and the form rebuild work as before.
+- A code stands while the word still has that place: a profile change keeps it (CVC → CVCVC
+  keeps first consonant, first vowel and final consonant), and a word whose final changes from
+  consonant to vowel loses only its final-consonant code. "Not …" now clears only its profile's
+  own codes; the edges its syllable-prep values still give stay verified.
+- **The syllable-prep values are renamed** `#C` → `#_` and `C#` → `_#` (the value C/V says what;
+  the name says where). Their old annotations, their codes in `<form> primitive verification`,
+  status entries and a saved current check are renamed once, on load.
+- **Edge groups are stored by place** (`#C`, `C#`, `#V`, `V#`, `C1#V`, `V1#C`) instead of by the
+  check that sorts them in the word's profile (`C2` of CVC). Reading and writing by check name
+  works as before. On load, edge groups still under a check name move to their place, and edge
+  groups at a place the word no longer has are cleared.
+- **Words with no profile yet join the edge pools** by their profile class (`C1C`, from their
+  syllable-prep values): they are sorted and verified at the first and last consonant/vowel with
+  the words that have profiles. Their codes go in the pool field, never in the class's own
+  `C1C lc verification` field (the syllable-profile sort's). They have no row on the status
+  table.
+- On load, the log says how many codes and groups moved or were dropped.
+- (Found on the first run) A one-word group of a word with no profile was verified again on
+  every lap ('ay'): the status clean-up dropped the word's class entry each time, verification
+  and all. It keeps class entries now.
+- "Not consonant final" (and the other "Not …" edges, one word or the whole group) now counts
+  as verifying the word's new value: it no longer comes back to be heard again on the
+  syllable-prep page. Words flipped before this still wait there, unverified.
+- Two saves asked for at the same moment (one from sorting, one queued) no longer crash with
+  "thread already started", and can no longer run two writes on the file at once: a save asked
+  for while one is running waits its turn.
 
 # Version 1.15.67 (2026-12-03)
 

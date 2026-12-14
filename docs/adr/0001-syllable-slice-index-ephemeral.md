@@ -13,16 +13,17 @@
 ## Context
 
 The syllable PREP task (Task 1) verifies three primitive checks over the whole
-wordlist — `#C` (word-initial C/V), `C#` (word-final C/V), and `syls` (syllable
-count). Each check's groups are cut into stable pages ("slices") of at most
+wordlist — `#_` (word-initial C/V), `_#` (word-final C/V), and `syls` (syllable
+count); `#_`/`_#` were named `#C`/`C#` until 2026-12-04, when those names went
+to the pooled sorting locations. Each check's groups are cut into stable pages ("slices") of at most
 `syllable_max_slice` words so each verify list is one modest, image-bearing page.
 
 For each word we track three distinct things:
 
 | Thing | Meaning | Where it lived (before) |
 |---|---|---|
-| **group membership** | e.g. `#C`=C — which group, auto-seeded by orthography and **correctable by the user** (misfit move) | `<annotation name="#C">` in the LIFT |
-| **confirmation** | `['#C=C']` — this word is confirmed for this check | `lc primitive verification` field in the LIFT |
+| **group membership** | e.g. `#_`=C — which group, auto-seeded by orthography and **correctable by the user** (misfit move) | `<annotation name="#_">` in the LIFT |
+| **confirmation** | `['#_=C']` — this word is confirmed for this check | `lc primitive verification` field in the LIFT |
 | **slice index** | which ≤cap page the word was packed into | `<annotation name="#C-slice">` in the LIFT |
 
 The slice index was persisted in the LIFT alongside the other two. But it is the

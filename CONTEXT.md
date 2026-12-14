@@ -104,13 +104,13 @@ all slices** (it applies wherever its position exists; not all are
 relevant to every profile — `V2` ∉ `CVC`). On the tone tier a location is a
 **frame**, a syntactic construction bound to one lexical category, with
 **isolation** the one universal frame. On the syllable tier the locations
-are the three primitives (`#C`, `C#`, `syls`) and, on the profile sort, the
+are the three primitives (`#_`, `_#`, `syls`) and, on the profile sort, the
 **form type** itself, one location per form. A location has a **scope**,
 the slices it applies to, read off one slice dimension (profile for a
 position, part of speech for a frame, nothing for the syllable locations;
 see **slice**), and a **data type** — *open* (full sort: create
-new groups **and** join), *boolean* (two answers and only two; for `#C` and
-`C#` the two labels are `C` and `V`, kept as stored — "boolean" is the
+new groups **and** join), *boolean* (two answers and only two; for `#_` and
+`_#` the two labels are `C` and `V`, kept as stored — "boolean" is the
 arity, not a program-language truth value), or *cardinal* (a count, any
 true result of `len()`: the syllable count) — and the data type, **not the
 tier**, governs which operations apply: boolean and cardinal locations are
@@ -126,8 +126,8 @@ integer (for cardinal).
 The comparable subset of the wordlist a sort works through at once, so the
 comparisons stay manageable and the whole list is got through one chunk
 at a time. Its dimensions are the sort's: a `(part-of-speech, profile)`
-pair for segments and tone; the **syllable profile class** (`#C`, `syls`,
-`C#`) for the syllable-profile sort; none for the syllable primitives,
+pair for segments and tone; the **syllable profile class** (`#_`, `syls`,
+`_#`) for the syllable-profile sort; none for the syllable primitives,
 which work the whole list. Which **locations** apply in a slice is a
 separate question, answered by one dimension per tier: segmental
 positions depend on the profile and not the part of speech (`V2` ∉ `CVC`;
@@ -153,7 +153,7 @@ be multi-character (a digraph such as "ng"). Held in `program.alphabet`.
 
 **syllable profile class** (or **profile class**):
 The coarse syllable bucket `Beg + count + End`, **derived** from the three
-syllable primitives (`#C`, `C#`, `syls`) — not stored as a composite. It
+syllable primitives (`#_`, `_#`, `syls`) — not stored as a composite. It
 is the syllable-profile sort's **slice**: the sort works one profile
 class at a time, as a segmental sort works one `(part-of-speech, profile)`
 at a time. What it is distinguished from is a macrosort group: a
@@ -162,8 +162,11 @@ earlier entry that called it "not a slice").
 _Avoid_: macrogroup (echoes **macrosort**, which is an aggregation).
 
 **primitive** (syllables):
-One of the three stored per-word syllable judgements: `#C` (word-initial
-C/V), `C#` (word-final C/V), `syls` (count, a cardinal). The
+One of the three stored per-word syllable judgements: `#_` (word-initial
+C/V), `_#` (word-final C/V), `syls` (count, a cardinal). The key says
+WHERE, the value says WHAT (Kent 2026-12-04; until then `#C` and `C#`,
+names which now belong to the pooled sorting **locations** — the segments'
+own groups at those edges). The
 **profile class** derives from them; the per-class **profile** sort is a
 separate, finer level. A judgement here may be the user's (a syllable-prep
 sort) or **trusted** — "Trust machine analysis" records the primitives implied

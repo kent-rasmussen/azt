@@ -10,6 +10,10 @@ from utilities.i18n import _
 from backend.core.analysis import SliceDict, SyllableSliceDict
 from backend.core import casing
 from backend.core import locations
+# (Kent 2026-12-04: primitives renamed #C→#_, C#→_#)
+from backend.core.analysis_inputs import (PRIM_INITIAL, PRIM_FINAL,
+                                          LEGACY_PRIMITIVE_KEYS,
+                                          rename_primitive_code)
 
 log = logsetup.getlog(__name__)
 
@@ -321,9 +325,9 @@ class ProfileAnalyzer:
         beg = end = syls = None
         for code in sense.primitiveverification(ftype):
             k, _sep, v = str(code).partition('=')
-            if k == '#C':
+            if k == PRIM_INITIAL:
                 beg = v
-            elif k == 'C#':
+            elif k == PRIM_FINAL:
                 end = v
             elif k == 'syls':
                 syls = v
@@ -379,19 +383,19 @@ class ProfileAnalyzer:
             if sid not in self._syls_none_logged:
                 self._syls_none_logged.add(sid)
                 log.warning("Syllable presort: syls=None (no verified count) for "
-                        "sense %s — confirmed #C=%s C#=%s.", sid, beg, end)
+                        "sense %s — confirmed #_=%s _#=%s.", sid, beg, end)
         r = self.program.params.constrain_profile(profile, beg, end, syls)
         new = r['profile']
         if not r['valid'] and profile not in self._invalid_logged:
             self._invalid_logged.add(profile)
             log.error("Syllable presort: result %s does NOT meet the constraints "
-                    "(#C=%s C#=%s syls=%s) — e.g. sense %s. Please report.",
+                    "(#_=%s _#=%s syls=%s) — e.g. sense %s. Please report.",
                     new, beg, end, syls, sid)
         if r['changed'] and profile not in self._profile_conversions_logged:
             self._profile_conversions_logged.add(profile)
             note = ' [fallback: CV-per-syllable]' if r['fallback'] else ''
             log.info("Syllable presort: %s → %s%s to fit confirmed primitives "
-                    "(#C=%s C#=%s syls=%s) — logged once per input profile.",
+                    "(#_=%s _#=%s syls=%s) — logged once per input profile.",
                     profile, new, note, beg, end, syls)
         return new
 
@@ -431,12 +435,12 @@ class ProfileAnalyzer:
         return form, confirmed
 
     def _primitive_codes(self, sense, ftype):
-        """{'#C':…,'C#':…,'syls':…} from this sense's primitive VERIFICATION
+        """{'#_':…,'_#':…,'syls':…} from this sense's primitive VERIFICATION
         codes — only the dimensions actually verified appear."""
         out = {}
         for code in sense.primitiveverification(ftype):
             k, _sep, v = str(code).partition('=')
-            if k in ('#C', 'C#', 'syls'):
+            if k in (PRIM_INITIAL, PRIM_FINAL, 'syls'):
                 out[k] = v
         return out
 
@@ -460,8 +464,8 @@ class ProfileAnalyzer:
         the derived values agree. Returns the checks written."""
         params = self.program.params
         return self._trust_primitives(sense, ftype, {
-                    '#C': params.word_initial(profile),
-                    'C#': params.word_final(profile),
+                    PRIM_INITIAL: params.word_initial(profile),
+                    PRIM_FINAL: params.word_final(profile),
                     'syls': str(params.syllable_count(profile))})
 
     def trust_primitives_from_orthography(self, sense, ftype):
@@ -481,7 +485,8 @@ class ProfileAnalyzer:
         beg, end = self.program.params.orthographic_edges(sense, ftype)
         if beg is None or end is None:
             return [] # nothing in the form classifies; leave it for the user
-        return self._trust_primitives(sense, ftype, {'#C': beg, 'C#': end})
+        return self._trust_primitives(sense, ftype,
+                                      {PRIM_INITIAL: beg, PRIM_FINAL: end})
 
     def _trust_primitives(self, sense, ftype, implied):
         """Write trusted primitives: the ANNOTATION (what buckets the word) plus the
@@ -530,8 +535,8 @@ class ProfileAnalyzer:
         # every prep slice holding one stayed unverified. Only `syls` genuinely
         # needs the profile, so it isn't expected of these words.
         analang = self.program.db.analang
-        checks = (('#C', 'C#', 'syls') if (cur and cur != 'Invalid')
-                    else ('#C', 'C#'))
+        checks = ((PRIM_INITIAL, PRIM_FINAL, 'syls') if (cur and cur != 'Invalid')
+                    else (PRIM_INITIAL, PRIM_FINAL))
         verified = self._primitive_codes(sense, ftype)
         for check in checks:
             if check not in verified:
@@ -928,38 +933,82 @@ class ProfileAnalyzer:
             self.program.maybewrite(definitely=True)
         return added, moved, cleared
 
-    def move_edge_verifications(self, ftype=None):
-        """Run on every load, after the carry. EDGE verification lives in each word's ONE edge
-        field as location codes (Kent 2026-12-03; locations.py). Codes still in a profile field
-        from before ('C1=p' and 'C2=t' in CVC's, or a pooled 'C#=t' beside them) move there —
-        a rewrite through Sense.verificationtextvalue does exactly that — and edge codes for a
-        location the word's primitives no longer give it are dropped (C_1_C → C_1_V: its C#
-        code goes, #C stays). Returns (words moved, codes dropped)."""
+    def move_pool_verifications(self, ftype=None):
+        """Run on every load, after the carry. Located checks' verification lives in each word's
+        ONE pool field as location codes (Kent 2026-12-03/04; locations.py). Codes still in a
+        profile field from before ('C1=p' and 'C2=t' in CVC's, or a pooled 'C#=t' beside them)
+        move there — a rewrite through Sense.verificationtextvalue does exactly that — and pool
+        codes for a location the word no longer has are dropped (C_1_C → C_1_V: its C# code
+        goes, #C stays). Returns (words moved, codes dropped)."""
         ftype = ftype or self.program.params.ftype()
-        moved = dropped = 0
+        moved = dropped = named = ungrouped = 0
         for s in self.program.db.senses:
             try:
-                dropped += len(s.prune_edge_verification(ftype))
                 current = s.cvprofilevalue(ftype)
-                if not current or current == 'Invalid':
-                    continue
-                stored = s.verificationtextvalue(current, ftype, raw=True)
-                if not stored:
-                    continue
-                keep, edge = locations.split_codes(current, stored)
-                if keep == stored:
-                    continue  # nothing of the edges' in its profile field
-                s.verificationtextvalue(current, ftype,
-                                        value=s.verificationtextvalue(current, ftype))
-                moved += 1
+                stored = (s.verificationtextvalue(current, ftype, raw=True)
+                          if current and current != 'Invalid' else [])
+                if stored and locations.split_codes(current, stored)[0] != stored:
+                    # located codes still in the profile field: a rewrite moves them
+                    s.verificationtextvalue(current, ftype,
+                                            value=s.verificationtextvalue(current, ftype))
+                    moved += 1
+                dropped += len(s.prune_pool_verification(ftype))   # after: moved codes too
+                n_named, n_gone = self.name_edge_groups_by_place(s, ftype, current)
+                named += n_named
+                ungrouped += n_gone
             except Exception as e:
-                log.info("edge verification move skipped for %s: %s", getattr(s, 'id', '?'), e)
-        if moved or dropped:
-            log.info("Edge verification: %d word(s) had edge codes moved from their profile field "
-                     "to the edge field; %d edge code(s) dropped (the word's #C/C# no longer give "
-                     "that location).", moved, dropped)
+                log.info("pool verification move skipped for %s: %s", getattr(s, 'id', '?'), e)
+        if moved or dropped or named or ungrouped:
+            log.info("Pool verification: %d word(s) had located codes moved from their profile "
+                     "field to the pool field; %d pool code(s) dropped (a location the word no "
+                     "longer has). Edge groups: %d renamed from check to place ('C2' of CVC → "
+                     "'C#'); %d dropped (a place the word no longer has).",
+                     moved, dropped, named, ungrouped)
             self.program.maybewrite(definitely=True)
         return moved, dropped
+
+    def name_edge_groups_by_place(self, s, ftype, current=None):
+        """One word: edge groups still under a CHECK name move to their PLACE (Kent 2026-12-04):
+        with a profile, by its edge checks ('C2' of CVC → 'C#'); with none, the C1/V1 its class
+        settles ('C-1-V': V1 → 'V#'). Then edge groups at a place the word no longer has are
+        cleared (a CV that became CVC loses 'V#': it is heard again if it comes back). Returns
+        (renamed, cleared)."""
+        analang = self.program.db.analang
+        raw = lambda name, value=None: s.annotationvaluebyftypelang(ftype, analang, name,
+                                                                    value, raw=True)
+        initial, syls, final = s.primitives(ftype)
+        if current and current != 'Invalid':
+            to_place = locations.edge_checks(current)
+        else:
+            current = None
+            cls = locations.class_name(initial, syls, final)
+            places = locations.class_locations(cls) if cls else ()
+            to_place = {}
+            for loc in places:
+                if loc in ('#C', 'C1#V'):
+                    to_place['C1'] = loc
+                elif loc in ('#V', 'V1#C'):
+                    to_place['V1'] = loc
+            if cls and cls[0] == 'C' and cls.endswith('-1-V'):
+                to_place['V1'] = 'V#'                  # CV, CCV: the only vowel ends the word
+        gone = lambda name: s.annotationremovebyftypelang(ftype, analang, name)
+        renamed = cleared = 0
+        for check, loc in to_place.items():
+            value = raw(check)
+            if value and not raw(loc):
+                raw(loc, value)
+                gone(check)
+                renamed += 1
+        has = locations.locations_of_word(current, initial, final, syls)
+        if has is not None:
+            for loc in locations.EDGES:
+                if loc not in has and raw(loc) and not (
+                        loc in ('#C', 'C#') and raw(s.PRIMITIVE_INITIAL if loc == '#C'
+                                                    else s.PRIMITIVE_FINAL) is None
+                        and raw(loc) in ('C', 'V')):   # an old primitive, not a group
+                    gone(loc)
+                    cleared += 1
+        return renamed, cleared
 
     def unsort_if_out_of_class(self, sense, ftype=None, anno=None):
         """Clear `sense`'s profile sort group and confirmed profile when the
@@ -990,6 +1039,50 @@ class ProfileAnalyzer:
         if sense.cvprofilevalue(ftype):
             sense.cvprofilevalue(ftype, False)
         return True
+
+    def migrate_primitive_keys(self, ftype=None):
+        """One-time, idempotent (Kent 2026-12-04: primitives renamed #C→#_,
+        C#→_#). Per sense, on `ftype`'s analang form: an old '#C'/'C#'
+        annotation holding a PRIMITIVE value ('C'/'V') moves to '#_'/'_#' when
+        that is absent, and the old annotation is removed; any other value there
+        is a LOCATION group ('#C' now names the word-initial consonants' pool)
+        and is left alone, as are legacy '#C-slice'/'C#-slice' annotations. In
+        '<ftype> primitive verification', codes '#C=X'/'C#=X' become '#_=X'/'_#=X'.
+        Returns (annotations moved, senses whose codes were rewritten)."""
+        ftype = ftype or self.program.params.ftype()
+        analang = self.program.db.analang
+        moved = recoded = 0
+        for s in self.program.db.senses:
+            try:
+                av = s.annotationvaluebyftypelang
+                for old, new in LEGACY_PRIMITIVE_KEYS.items():
+                    v = av(ftype, analang, old, raw=True)
+                    have = av(ftype, analang, new, raw=True)
+                    if v in ('C', 'V') and not have:
+                        av(ftype, analang, new, v, raw=True)
+                        s.annotationremovebyftypelang(ftype, analang, old)
+                        moved += 1
+                    elif v in ('C', 'V') and v == have:
+                        # the same primitive under both names: the old copy goes, or
+                        # it would read as a GROUP named 'C'/'V' at that place
+                        s.annotationremovebyftypelang(ftype, analang, old)
+                        moved += 1
+                codes = list(s.primitiveverification(ftype) or [])
+                if codes:
+                    renamed = list(dict.fromkeys(
+                                    rename_primitive_code(c) for c in codes))
+                    if renamed != codes:
+                        s.primitiveverification(ftype, value=renamed)
+                        recoded += 1
+            except Exception as e:
+                log.info("Primitive key migration skipped for sense %s: %s",
+                         getattr(s, 'id', '?'), e)
+        if moved or recoded:
+            log.info("Primitive key migration (#C→#_, C#→_#): moved %d "
+                     "annotation(s); rewrote primitive verification codes on "
+                     "%d sense(s).", moved, recoded)
+            self.program.maybewrite(definitely=True)
+        return moved, recoded
 
     def migrate_cvprofiles_to_machine_form(self):
         """One-time migration. Old code wrote the machine analysis into the
@@ -1092,6 +1185,13 @@ class ProfileAnalyzer:
         self.polygraphcheck()
         self.checkinterpretations()
         self.setupCVrxs()
+        # (Kent 2026-12-04: primitives renamed #C→#_, C#→_#) — BEFORE anything
+        # below reads a primitive annotation or verification code.
+        try:
+            self.migrate_primitive_keys()
+        except Exception as e:
+            log.warning("Primitive key migration (#C→#_, C#→_#) stopped on an "
+                        "error: %s", e)
         self.migrate_cvprofiles_to_machine_form()
         # Keep each word's profile SORT (lc annotation) legal per its confirmed
         # primitives, and clear any cvprofile verification that no longer matches —
@@ -1103,9 +1203,9 @@ class ProfileAnalyzer:
             log.warning("Location carry-over stopped on an error (words before it were "
                         "updated; unsaved): %s", e)
         try:
-            self.move_edge_verifications()
+            self.move_pool_verifications()
         except Exception as e:
-            log.warning("Edge verification move stopped on an error: %s", e)
+            log.warning("Pool verification move stopped on an error: %s", e)
         if self.program.params.PROFILE_CONSTRAINT.get('force_resort'):
             log.warning("PROFILE_CONSTRAINT['force_resort'] is ON (TESTING): "
                     "re-deriving EVERY word's syllable profile from the "
@@ -1146,7 +1246,7 @@ class ProfileAnalyzer:
         SliceDict(self.adhocgroups, self.profilesbysense, self.program)
         # Trying the cross-profile sorting locations on real data (Kent, 2026-11-25)
         locations.log_report(self.profilesbysense, adhoc=self.adhocgroups)
-        # If syllable prep has been STARTED (any word carries a #C primitive),
+        # If syllable prep has been STARTED (any word carries a #_ primitive),
         # re-seed the primitives from the now-current profiles and rebuild the prep
         # slice node AT LOAD — so syllable_prep_complete is honest without waiting
         # for a 'Sort!' press (a word that only just became analyzable, e.g.
@@ -1155,7 +1255,7 @@ class ProfileAnalyzer:
         # the prep-task presort, so the two can't drift.
         ftype = self.program.params.ftype()
         analang = self.program.db.analang
-        if any(s.annotationvaluebyftypelang(ftype, analang, '#C')
+        if any(s.annotationvaluebyftypelang(ftype, analang, PRIM_INITIAL)
                 for s in self.program.db.senses):
             tally = {'seeded': 0, 'edges': 0, 'defaulted': 0, 'syls': 0,
                      'backfilled': 0}

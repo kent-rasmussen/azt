@@ -352,6 +352,12 @@ class Segments(Senses):
                                     check=m_check,_member=True).get('presorted'):
                     continue
                 rx=self.rxdict.rx.get(m_check)
+                if rx is None:
+                    # a class member's check is its place ('#C': words with no
+                    # profile yet): the first C or V is still C1/V1; a final one
+                    # has no positional pattern, so its words just go unsorted
+                    rx=self.rxdict.rx.get({'#C':'C1','C1#V':'C1','#V':'V1',
+                                           'V1#C':'V1'}.get(m_check,''))
                 # ...nor a WORD with a group already: a re-run (its member's
                 # 'presorted' lost) put hand-sorted malaria and tarantula back in
                 # 'a', unverifying 'a' pool-wide (Kent 2026-11-30)
@@ -542,12 +548,14 @@ class Segments(Senses):
         # never yields a syls-violating shape, so this is the authoritative target.
         target=confirmed
         av=sense.annotationvaluebyftypelang
-        beg=av(self.program.params.ftype(),self.analang,'#C'); end=av(self.program.params.ftype(),self.analang,'C#')
+        # (Kent 2026-12-04: primitives renamed #C→#_, C#→_#)
+        beg=av(self.program.params.ftype(),self.analang,lift.Sense.PRIMITIVE_INITIAL)
+        end=av(self.program.params.ftype(),self.analang,lift.Sense.PRIMITIVE_FINAL)
         syls=av(self.program.params.ftype(),self.analang,'syls')
         if confirmed and confirmed!='Invalid' and beg and end and syls:
             r=self.program.params.constrain_profile(confirmed,beg,end,syls)
             if r.get('profile') and r['profile']!=confirmed:
-                log.info("DIAG-formconform CONSTRAIN %s: cvprofile %s + (#C=%s C#=%s "
+                log.info("DIAG-formconform CONSTRAIN %s: cvprofile %s + (#_=%s _#=%s "
                          "syls=%s) → target %s", sense.id, confirmed, beg, end, syls,
                          r['profile'])
                 target=r['profile']
@@ -869,9 +877,13 @@ class Segments(Senses):
                 pass
             self.program.settings.reloadstatusdata_cleanup()
     def getsensesincheck(self):
+        # Through the Sense, which reads an edge check's group under its location
+        # (Kent 2026-12-04: 'C2' on CVC is stored as 'C#').
+        ftype=self.program.params.ftype()
+        lang=self.program.params.analang()
         return [
                 i for i in self.program.db.senses
-                if i.ftypes[self.program.params.ftype()].annotationkeyinlang(self.check)
+                if self.check in (i.annotationkeysbyftypelang(ftype,lang) or ())
                 ]
     def getsensesingroup(self,check,group):
         ftype=self.program.params.ftype()
@@ -883,7 +895,8 @@ class Segments(Senses):
                 # as an int — then "3"==3 is False, the verify codes ZERO members,
                 # and the next full-reload recompute reads the group as NOTDONE
                 # (the groups-keep-unverifying bug). Match the str-guarded siblings.
-                if i.ftypes[ftype].annotationvaluebylang(lang,check) == str(group)
+                # the Sense maps an edge check to its location ('C2' on CVC → 'C#')
+                if i.annotationvaluebyftypelang(ftype,lang,check) == str(group)
                 ]
     def getitemgroup(self,item,check):
         # ftype=self.program.params.ftype() #not helpful for Tone.getitemgroup
@@ -2772,8 +2785,8 @@ class Tone(Senses):
         #     self.program=program
 class Syllables(Senses):
     """Cyclical syllable sort (see the sort-syllables design). FOUR checks:
-    three primitive sorts on the WHOLE wordlist — '#C' (word-initial C/V),
-    'C#' (word-final C/V), 'syls' (syllable count) — whose outcomes compose into
+    three primitive sorts on the WHOLE wordlist — '#_' (word-initial C/V),
+    '_#' (word-final C/V), 'syls' (syllable count) — whose outcomes compose into
     a Beg+count+End **profile class** (the 'S' slice, DERIVED from the three
     primitives — not a sorted group-of-groups); then the whole-word profile sort
     for the current word-form (the ftype: lc/lx/pl/imp) WITHIN each profile class.
@@ -2846,17 +2859,17 @@ class Syllables(Senses):
                 tally[tag]+=1
             yield i*100//n
         log.info("Presort (wordlist-wide): total=%d seeded=%d edges-from-form=%d "
-                "defaulted→#C=C=%d syls-backfilled=%d other-backfilled=%d", n,
+                "defaulted→#_=C=%d syls-backfilled=%d other-backfilled=%d", n,
                 tally['seeded'], tally['edges'], tally['defaulted'],
                 tally['syls'], tally['backfilled'])
         if tally['backfilled']:
             log.info("Presort: filled a missing primitive on %d already-bucketed "
-                    "word(s) — most likely C# on a word that had #C and syls "
+                    "word(s) — most likely _# on a word that had #_ and syls "
                     "(the 'mʌchete' shape). They re-enter their check.",
                     tally['backfilled'])
         if tally['syls']:
             log.info("Presort: backfilled syls for %d already-bucketed word(s) "
-                    "that had #C/C# but no syllable count — they re-enter the "
+                    "that had #_/_# but no syllable count — they re-enter the "
                     "syls check.", tally['syls'])
         if tally['edges']:
             log.info(_("{n} word(s) had no readable syllable profile; their "

@@ -1,6 +1,6 @@
 """A profile sort that no longer fits its word's class is unsorted.
 
-When a primitive changes (#C, C# or syls), the word moves to another profile
+When a primitive changes (#_, _# or syls), the word moves to another profile
 class but kept its old profile group, so a V-final class listed C-final
 groups and the join paired them (Kent 2026-11-13). The rule: unsort it (clear
 the sort group and the confirmed profile), so it is sorted again in its class.
@@ -21,7 +21,7 @@ class _Sense:
         self.anno = value
 
     def primitiveverification(self, ftype):
-        return ['#C=C', 'C#=C', 'syls=2']
+        return ['#_=C', '_#=C', 'syls=2']
 
     def cvprofilevalue(self, ftype, value=None):
         if value is None:
@@ -98,9 +98,9 @@ class _Slices:
 
 
 def test_unconfirming_drops_only_that_checks_code():
-    s = _PrimSense('V', ['#C=C', 'C#=C', 'syls=2'])
-    _Slices()._set_confirmed(s, 'C#', 'V', verified=False)
-    assert s.codes == ['#C=C', 'syls=2']
+    s = _PrimSense('V', ['#_=C', '_#=C', 'syls=2'])
+    _Slices()._set_confirmed(s, '_#', 'V', verified=False)
+    assert s.codes == ['#_=C', 'syls=2']
 
 
 def test_no_class_or_parked_is_left_alone():

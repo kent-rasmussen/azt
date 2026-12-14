@@ -2503,12 +2503,15 @@ class StatusFrame(ui.Frame):
         params=self.program.params
         ps=self.program.slices.ps()
         sl=self._prep_board_data(ps)
-        checkheads={'#C':_("Word-initial"),'C#':_("Word-final"),
+        # Keys are the PRIMITIVE check names; the column labels returned below
+        # ('#C' '#V' 'C#' 'V#') are display text and stay as they are
+        # (Kent 2026-12-04: primitives renamed #C→#_, C#→_#).
+        checkheads={'#_':_("Word-initial"),'_#':_("Word-final"),
                     'syls':_("Syllables")}
         def collabel(check,group):
-            if check=='#C':
+            if check=='#_':
                 return '#C' if group=='C' else '#V'
-            if check=='C#':
+            if check=='_#':
                 return 'C#' if group=='C' else 'V#'
             return str(group)
         # columns = (check, group, slice indices) in check order; rows = slices.
@@ -2868,7 +2871,7 @@ class StatusFrame(ui.Frame):
                                               for n in chks[c]['_nodes'])])
         self.checks=list(dict.fromkeys(allchecks)) #could unsort slices priority
         # log.info("allchecks dicted: {}".format(allchecks))
-        # The syllable-PREP checks (#C/C#/syls, sometimes stored with a '-slice'
+        # The syllable-PREP checks (#_/_#/syls, sometimes stored with a '-slice'
         # suffix by older builds) belong to the 'S' task only. On a segmental/tone
         # board they don't apply — but a profile sorted for its syllable profile
         # carries those nodes WITH data, which would otherwise draw an all-empty
@@ -4047,7 +4050,7 @@ class TaskDressing(HasMenus,ui.Window):
             self._getgroup(window=w,**kwargs) #guess=guess,
             # windowT.wait_window(window=windowT) #?!?
         elif cvt == 'σ':
-            # The syllable-prep primitives ('#C', 'C#', 'syls') and the profile
+            # The syllable-prep primitives ('#_', '_#', 'syls') and the profile
             # checks. These fell through with `w` unbound, so "Sort Word profiles"
             # died on an UnboundLocalError at the return below (Kent 2026-08-21).
             # This is select-an-existing-group, so _getgroup is the right picker —

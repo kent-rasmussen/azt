@@ -1,6 +1,7 @@
 """The syllable primitives declare their data types; readers read the declaration.
 
-Kent, 2026-10-02: "keep C/V as the two labels". `#C` and `C#` are boolean —
+Kent, 2026-10-02: "keep C/V as the two labels". `#_` and `_#` (named `#C` and
+`C#` until 2026-12-04) are boolean —
 two answers and only two — with the stored labels 'C' and 'V' unchanged;
 `syls` is cardinal, any true result of len(). A data type carries its own
 validator, so a stored syllable count of 0 is repaired by the type rather than
@@ -19,26 +20,30 @@ def _params():
     return analysis_inputs.CheckParameters.__new__(analysis_inputs.CheckParameters)
 
 
+# (Kent 2026-12-04: primitives renamed #C→#_, C#→_#) — '#_'/'_#' are the
+# primitives; '#C'/'C#' name pooled LOCATIONS, which are open.
 def test_the_declaration():
     p = _params()
-    assert p.data_type('#C') == 'boolean'
-    assert p.data_type('C#') == 'boolean'
+    assert p.data_type('#_') == 'boolean'
+    assert p.data_type('_#') == 'boolean'
     assert p.data_type('syls') == 'cardinal'
     assert p.data_type('V1') == 'open'
     assert p.data_type('lc') == 'open'
-    assert p.labels('#C') == ('C', 'V')
+    assert p.data_type('#C') == 'open', "a location now, not a primitive"
+    assert p.data_type('C#') == 'open', "a location now, not a primitive"
+    assert p.labels('#_') == ('C', 'V')
     assert p.labels('syls') is None
     assert p.labels('V1') is None
 
 
 def test_boolean_means_two_labels_and_the_other_one():
     p = _params()
-    assert p.other_label('#C', 'C') == 'V'
-    assert p.other_label('C#', 'V') == 'C'
+    assert p.other_label('#_', 'C') == 'V'
+    assert p.other_label('_#', 'V') == 'C'
     assert p.other_label('syls', '2') is None
-    assert p.valid_value('#C', 'C') and p.valid_value('#C', 'V')
-    assert not p.valid_value('#C', 'True'), "the labels are C and V, not a Python bool's spelling"
-    assert p.coerce_value('#C', 'x') is None, "a non-label has no nearest label"
+    assert p.valid_value('#_', 'C') and p.valid_value('#_', 'V')
+    assert not p.valid_value('#_', 'True'), "the labels are C and V, not a Python bool's spelling"
+    assert p.coerce_value('#_', 'x') is None, "a non-label has no nearest label"
 
 
 def test_cardinal_is_any_true_len():
@@ -62,13 +67,15 @@ def test_open_accepts_anything_non_empty():
 
 def test_the_predicate_reads_the_declaration():
     p = _params()
-    assert p.is_syllable_boolean_check('#C')
-    assert p.is_syllable_boolean_check('C#')
+    assert p.is_syllable_boolean_check('#_')
+    assert p.is_syllable_boolean_check('_#')
+    assert not p.is_syllable_boolean_check('#C'), "a location, not a primitive"
     assert not p.is_syllable_boolean_check('syls')
     assert not p.is_syllable_boolean_check('V1')
     src = _code(analysis_inputs.CheckParameters.is_syllable_boolean_check)
     assert "data_type(check)" in src
-    assert "('#C','C#')" not in src, "no second copy of the two codes"
+    for copy in ("('#_','_#')", "(PRIM_INITIAL,PRIM_FINAL)", "('#C','C#')"):
+        assert copy not in src.replace(' ', ''), "no second copy of the two codes"
 
 
 def test_no_other_button_for_a_non_open_location():

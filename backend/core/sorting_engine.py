@@ -712,13 +712,14 @@ class Sort(Categories):
         log.info("Trust scope: %d word(s) in %d group(s)%s: %s",n,len(groups),
                  ' (10+: the dialog shows only the count)'
                     if len(groups)>=10 else '',
-                 ' | '.join("{m} #C={b} C#={e} syls={y} ×{k}: {f}".format(
+                 ' | '.join("{m} #_={b} _#={e} syls={y} ×{k}: {f}".format(
                         m=m,b=b,e=e,y=y,k=len(forms),f=', '.join(forms))
                         for (m,b,e,y),forms in groups.items()))
         if len(groups)>=10:
             return _("{n} words here would be affirmed to their machine profile."
                     ).format(n=n)
-        return '\n'.join("{f}  → {m}  (#C={b} C#={e} syls={y})".format(
+        # (Kent 2026-12-04: primitives renamed #C→#_, C#→_#)
+        return '\n'.join("{f}  → {m}  (#_={b} _#={e} syls={y})".format(
                             f=', '.join(forms), m=m, b=b, e=e, y=y)
                          for (m,b,e,y),forms in groups.items())
     def offer_profile_setup(self,at_open=False):
@@ -1485,17 +1486,19 @@ class Sort(Categories):
     def pooled_edge(self,profile=None):
         """(primitive, value) for the word EDGE the pooled location implies, else None.
         Every location names its edge (Kent 2026-12-01): one ending in '#' (C#, V#) is
-        the final edge (primitive 'C#'); every other location counts from the word's
-        start, so it is the initial edge ('#C'): C1#V and V2#V are #V, V1#C is #C.
-        value is 'C' or 'V', from `profile` (default: the page's)."""
+        the final edge (primitive '_#'); every other location counts from the word's
+        start, so it is the initial edge (primitive '#_'): C1#V and V2#V are #V, V1#C
+        is #C. value is 'C' or 'V', from `profile` (default: the page's).
+        (Kent 2026-12-04: primitives renamed #C→#_, C#→_#; the location test below
+        still reads LOCATION names.)"""
         loc=self.pooled_location()
         if not loc or str(loc).endswith(locations.APART):
             return None # an '=' pool implies no edge: 'Not …' names the profile
         profile=profile or self.program.slices.profile()
         params=self.program.params
         if str(loc).endswith('#'):
-            return 'C#',params.word_final(profile)
-        return '#C',params.word_initial(profile)
+            return lift.Sense.PRIMITIVE_FINAL,params.word_final(profile)
+        return lift.Sense.PRIMITIVE_INITIAL,params.word_initial(profile)
     def check_label(self,check=None):
         """(name, code) for the page's check as the user should read it. Sorting
         pooled, that is the LOCATION, not the page profile's check name: a C# pool
@@ -1539,15 +1542,16 @@ class Sort(Categories):
             check,value=edge
             params=self.program.params
             other=params.other_label(check,value)
-            return (params.profile_class_initial_name(other) if check=='#C'
+            return (params.profile_class_initial_name(other)
+                    if check==lift.Sense.PRIMITIVE_INITIAL
                     else params.profile_class_final_name(other))
         return _("Not {profile}").format(profile=self.program.slices.profile())
     def _flip_edge(self,sense,ftype,old):
         """Pooled 'Not #V' etc.: the word is NOT what its old profile implied at that
         edge, so move its edge primitive to the other value with the syllable prep's
         own move (SyllableSliceDict._move_misfit — the verify page's left click on
-        #C/C#): the code is dropped, so the word comes back UNVERIFIED on that prep
-        page. Single-sense _move_misfit: unverify_profile already loops the sameSort
+        #_/_#), then the new value is marked VERIFIED: 'Not …' is the user saying
+        which it is (Kent 2026-12-04). Single-sense _move_misfit: unverify_profile already loops the sameSort
         set. Skipped if the word already holds the other value."""
         edge=self.pooled_edge(old)
         if not edge:
@@ -1567,8 +1571,12 @@ class Sort(Categories):
         if sl._group_of(sense,check)==want:
             return
         moved=sl._move_misfit(sense,check)
-        log.info("Not-edge: %s %s=%s → %s (from profile %s)",
-                 sense.id, check, implied, moved, old)
+        # "NOT consonant final" IS the user's judgement that the word is vowel final
+        # (Kent 2026-12-04): the new value counts as VERIFIED, so the word doesn't
+        # come back to be heard again on the prep page. (Was: the code dropped.)
+        sl._set_confirmed(sense,check,want,True)
+        log.info("Not-edge: %s %s=%s → %s (from profile %s), verified as %s",
+                 sense.id, check, implied, moved, old, want)
     def unverify_profile(self,sense,advance=True):
         """For `sense` and every sense in its sameSort set (samesort.py)."""
         if not getattr(self,'_edge_batch',False):
@@ -1633,10 +1641,11 @@ class Sort(Categories):
         # been renamed or joined meanwhile — it must be heard again (Kent 2026-12-01).
         if old and old!='Invalid':
             try:
-                # Its PROFILE field only: edge codes stand on the word's primitives
-                # (Kent 2026-12-03) — the flipped edge's code goes, the others stay.
+                # Its PROFILE field only: pool codes stand on where the word's segments
+                # are (Kent 2026-12-03/04) — with no profile now, only the edges its
+                # (flipped) primitives give stay; the rest go.
                 sense.clear_profile_verification(old,ftype)
-                sense.prune_edge_verification(ftype)
+                sense.prune_pool_verification(ftype)
             except Exception as e:
                 log.info("unverify_profile verification clear skipped: %s", e)
         sense.annotationvaluebyftypelang(ftype, self.analang, ftype, '') # clear group

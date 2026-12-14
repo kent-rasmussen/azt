@@ -1581,8 +1581,8 @@ class SortPresenter(PresenterBase):
         ftype=params.ftype()
         analang=task.program.db.analang
         av=sense.annotationvaluebyftypelang
-        beg=av(ftype,analang,'#C')
-        end=av(ftype,analang,'C#')
+        beg=av(ftype,analang,sense.PRIMITIVE_INITIAL) # '#_' (Kent 2026-12-04:
+        end=av(ftype,analang,sense.PRIMITIVE_FINAL)   # primitives renamed #C→#_, C#→_#)
         syls=av(ftype,analang,'syls')
         def apply(check,value):
             task.escape_profile_class(sense,check,value)
@@ -1627,8 +1627,9 @@ class SortPresenter(PresenterBase):
         # all four restate all three dimensions, so the one thing that differed
         # sat mid-string; the class is stated ONCE below instead (Kent 2026-08-21).
         # The per-axis renderers already existed next to begend_name.
-        moves=[(params.profile_class_initial_name(flip(beg)),'#C',flip(beg)),
-                (params.profile_class_final_name(flip(end)),'C#',flip(end))]
+        # (Kent 2026-12-04: primitives renamed #C→#_, C#→_#)
+        moves=[(params.profile_class_initial_name(flip(beg)),'#_',flip(beg)),
+                (params.profile_class_final_name(flip(end)),'_#',flip(end))]
         if n>1:
             moves.append((_("Shorter"),'syls',str(n-1)))
         moves.append((_("Longer"),'syls',str(n+1)))

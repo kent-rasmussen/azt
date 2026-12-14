@@ -1697,11 +1697,25 @@ class App:
         self.writeable+=1 #and tally here each time this is asked
         return not self.writeable%self.settings.writeeverynwrites
     def _write(self):
-        self.towrite=False
-        self.writethread = threading.Thread(target=self.db.write)
-        self.writing=True
-        log.info(_("Writing to lift..."))
-        self.writethread.start()
+        # ONE WRITE AT A TIME, checked and started under a lock (Kent 2026-12-04:
+        # "RuntimeError: thread already started"). maybewrite runs on worker threads
+        # (sort/verify) while check_if_write_done runs on the main one, and both
+        # could get here at once: each built a thread into self.writethread, and the
+        # loser started the winner's ("already started") — or, timed a little
+        # differently, two writes ran on the same file together. A write already
+        # running now just leaves towrite for check_if_write_done to pick up; each
+        # write saves the whole lexicon, so nothing is lost by waiting for it.
+        lock=self.__dict__.setdefault('_write_lock',threading.Lock())
+        with lock:
+            running=getattr(self,'writethread',None)
+            if running is not None and running.is_alive():
+                self.towrite=True
+                return
+            self.towrite=False
+            self.writethread = threading.Thread(target=self.db.write)
+            self.writing=True
+            log.info(_("Writing to lift..."))
+            self.writethread.start()
         self.schedule_write_check()
     def runtime_to_now(self):
         #this returns a delta!

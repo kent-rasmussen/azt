@@ -13,6 +13,8 @@ main.py is read as TEXT, not imported: importing it starts the app.
 import pathlib
 import re
 
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
@@ -112,6 +114,11 @@ def test_the_live_status_is_built_from_the_migrated_dict():
     text = '\n'.join(_code_lines('settings/__init__.py'))
     i = text.index("elif s == 'status' and not hasattr(self.program,'status')")
     branch = text[i:i + 600]
-    assert 'migrate_syllable_tier_code(d)' in branch
-    assert branch.index('migrate_syllable_tier_code(d)') < \
+    # migrate_status runs migrate_syllable_tier_code, then the primitive key
+    # rename (Kent 2026-12-04: primitives renamed #C→#_, C#→_#).
+    assert 'migrate_status(d)' in branch
+    assert branch.index('migrate_status(d)') < \
         branch.index('self.makestatus(d)')
+    settings = pytest.importorskip('settings')
+    st = {'S': {'x': {}}}
+    assert settings.migrate_status(st) is True and 'σ' in st and 'S' not in st

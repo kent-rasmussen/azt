@@ -74,7 +74,7 @@ def test_the_trust_writers_skip_an_audio_only_word():
     a = analyzer()
     a._primitive_codes = lambda s, f: {}
     assert a._trust_primitives(Recorder(None, 'CVC'), 'lc',
-                               {'#C': 'C', 'C#': 'C', 'syls': '1'}) == []
+                               {'#_': 'C', '_#': 'C', 'syls': '1'}) == []
     assert a.needs_primitive_backfill(Recorder(None, 'CVC'), 'lc') is False
 
 

@@ -179,6 +179,51 @@ def migrate_syllable_tier_code(status):
               len(old), '' if len(old)==1 else 's')
     return True
 
+def migrate_primitive_status_keys(status):
+    """Rename the syllable-prep primitive CHECK keys under status['σ'] (any
+    ps, any profile), in place: '#C' → '#_', 'C#' → '_#' (Kent 2026-12-04:
+    primitives renamed #C→#_, C#→_#; '#C'/'C#' now name pooled LOCATIONS).
+    Idempotent: a node holding only the new key is untouched; one holding
+    both keeps the new key and drops the old. Run AFTER
+    migrate_syllable_tier_code, so an 'S' tier is already 'σ'. Returns True
+    when anything changed, so the caller can save."""
+    from backend.core.analysis_inputs import LEGACY_PRIMITIVE_KEYS
+    tier=status.get('σ') if isinstance(status,dict) else None
+    if not isinstance(tier,dict):
+        return False
+    n=0
+    for profiles in tier.values():
+        if not isinstance(profiles,dict):
+            continue
+        for checks in profiles.values():
+            if not isinstance(checks,dict):
+                continue
+            for old,new in LEGACY_PRIMITIVE_KEYS.items():
+                if old in checks:
+                    v=checks.pop(old)
+                    checks.setdefault(new,v)
+                    n+=1
+    if n:
+        _log.info("status: primitive check keys '#C'→'#_', 'C#'→'_#' "
+                  "(%d node%s)", n, '' if n==1 else 's')
+    return bool(n)
+
+def migrate_status(status):
+    """Every status-key migration, in order; True if any changed anything."""
+    a=migrate_syllable_tier_code(status)
+    b=migrate_primitive_status_keys(status)
+    return a or b
+
+def migrate_check_setting(check,cvt):
+    """A saved 'check' of '#C'/'C#' on the syllable tier (or with no tier set
+    yet) is the old primitive name → '#_'/'_#'. Anything else is unchanged."""
+    from backend.core.analysis_inputs import LEGACY_PRIMITIVE_KEYS
+    if check in LEGACY_PRIMITIVE_KEYS and cvt in ('σ','S',None):
+        _log.info("check setting %r is the pre-2026-12-04 primitive name; "
+                  "reading it as %r", check, LEGACY_PRIMITIVE_KEYS[check])
+        return LEGACY_PRIMITIVE_KEYS[check]
+    return check
+
 
 from utilities.error_handler import notify_error as ErrorNotice
 
@@ -186,7 +231,7 @@ from utilities.i18n import _
 from utilities import rx
 from backend.core.lexicon import Tone, Segments, Syllables, WordCollection, Parse
 from backend.core.analysis import SliceDict, StatusDict
-from backend.core.analysis_inputs import Glosslangs, ToneFrames
+from backend.core.analysis_inputs import Glosslangs, ToneFrames, LEGACY_PRIMITIVE_KEYS
 
 
 
@@ -443,13 +488,21 @@ class Settings(SettingsUI):
             else:
                 _log.debug(_("attr {attr} not found!").format(attr=attr))
         _log.debug(_("attrs_moved_to_object={val}").format(val=self.attrs_moved_to_object))
+    def check_setting(self,check=None):
+        """params.check for the saved 'check' setting. A check saved as '#C' or
+        'C#' on the syllable tier is the pre-2026-12-04 PRIMITIVE name: read it
+        as '#_' / '_#' (Kent 2026-12-04: primitives renamed #C→#_, C#→_#). On
+        any other tier those names are left alone (they are LOCATIONS now)."""
+        if check in LEGACY_PRIMITIVE_KEYS:
+            check=migrate_check_setting(check,self.program.params.cvt())
+        return self.program.params.check(check)
     def settingsobjects(self):
         """These should each push and pull values to/from objects"""
         self.fndict=fns={}
         fns['last_trust']=self.trust_dates #no object needed
         try: #these objects may not exist yet
             fns['cvt']=self.program.params.cvt
-            fns['check']=self.program.params.check
+            fns['check']=self.check_setting # params.check, + legacy mapping
             fns['ftype']=self.program.params.ftype
             fns['analang']=self.program.params.analang
             fns['glosslang']=self.glosslangs.lang1
@@ -544,8 +597,8 @@ class Settings(SettingsUI):
                 # from the unmigrated dict; the migration in loadsettingsfile
                 # then fixed only the file, and the next status.store() wrote
                 # 'S' straight back (pre-workshop audit, 2026-10-12).
-                if migrate_syllable_tier_code(d):
-                    _log.info("status: migrated the syllable tier key while "
+                if migrate_status(d): # (+ primitive keys, Kent 2026-12-04)
+                    _log.info("status: migrated status keys while "
                               "building the live status")
                 # _log.info(_("makestatus from file: {status}").format(status=d))
                 self.makestatus(d)
@@ -627,7 +680,7 @@ class Settings(SettingsUI):
                                  if k in shared})
                 if data:
                     if (setting == 'status'
-                            and migrate_syllable_tier_code(data.get('status'))):
+                            and migrate_status(data.get('status'))):
                         domain_mgr.save() #load() returned domain_mgr.data itself
                     self.readsettingsdict(data)
                     json_had_data=True #this domain's JSON has real content
@@ -657,7 +710,7 @@ class Settings(SettingsUI):
             return
         if setting == 'status':
             legacy={k:d[k] for k in d if k != 'DEFAULT'}
-            migrate_syllable_tier_code(legacy)
+            migrate_status(legacy)
             self.makestatus(legacy)
             _log.info(_("makestatus legacy: {status}").format(status=self.program.status))
         elif setting == 'toneframes':

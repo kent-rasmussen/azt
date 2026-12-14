@@ -4,7 +4,7 @@ Kent, 2026-09-30, on the syllable sort's status line reading
 "Checking Syllable Profiles, working on Whole Citation Word Syllable
 Profile = C": *"C is not a legal value in C3C. I assume we're mixing checks
 and groups across the two stages?"* Exactly that — `C` is a stage-1 answer to
-`#C`/`C#`, and the check shown was the stage-2 profile check, whose groups
+`#_`/`_#` (named `#C`/`C#` until 2026-12-04), and the check shown was the stage-2 profile check, whose groups
 are cvprofiles.
 
 The display was honest; the STATE was mixed. A group belongs to a

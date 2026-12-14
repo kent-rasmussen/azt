@@ -26,6 +26,24 @@ from utilities.error_handler import notify_error as ErrorNotice
 
 from backend.core.lexicon import Tone
 
+# Syllable-prep PRIMITIVE keys (annotation names, check names, verification
+# codes). (Kent 2026-12-04: primitives renamed #C→#_, C#→_#): the key says
+# WHERE (word-initial / word-final), the value ('C'/'V') says WHAT — which frees
+# '#C', 'C#', '#V', 'V#' to name pooled sorting LOCATIONS (locations.py).
+# Mirrors lift.Sense.PRIMITIVE_INITIAL / PRIMITIVE_FINAL.
+PRIM_INITIAL='#_'
+PRIM_FINAL='_#'
+PRIM_SYLS='syls'
+PRIMITIVES=(PRIM_INITIAL,PRIM_FINAL,PRIM_SYLS)
+# The pre-2026-12-04 names, read only by the one-time migrations.
+LEGACY_PRIMITIVE_KEYS={'#C':PRIM_INITIAL,'C#':PRIM_FINAL}
+def rename_primitive_code(code):
+    """'#C=X' → '#_=X', 'C#=X' → '_#=X'; any other code unchanged."""
+    k,sep,v=str(code).partition('=')
+    if sep and k in LEGACY_PRIMITIVE_KEYS:
+        return LEGACY_PRIMITIVE_KEYS[k]+sep+v
+    return code
+
 class Glosslangs(list):
     """The gloss languages, IN THE USER'S ORDER (first is shown first).
     At most two; no duplicates; no None."""
@@ -202,12 +220,12 @@ class CheckParameters(object):
         return (None,None,None)  # sentinel / not a profile class
     def profile_class_of_sense(self,sense,ftype=None):
         """Compose a sense's Beg+count+End profile class from its three primitive
-        annotations (#C / syls / C#). None until all three are set."""
+        annotations (#_ / syls / _#). None until all three are set."""
         ftype=ftype or self.ftype()
         analang=self.program.db.analang
-        beg=sense.annotationvaluebyftypelang(ftype,analang,'#C')
+        beg=sense.annotationvaluebyftypelang(ftype,analang,PRIM_INITIAL)
         syls=sense.annotationvaluebyftypelang(ftype,analang,'syls')
-        end=sense.annotationvaluebyftypelang(ftype,analang,'C#')
+        end=sense.annotationvaluebyftypelang(ftype,analang,PRIM_FINAL)
         if not (beg and syls and end):
             return None
         return self.compose_profile_class(beg,syls,end)
@@ -443,13 +461,13 @@ class CheckParameters(object):
                 av(ftype,analang,'syls',fixed)
         profile=sense.cvprofilevalue(ftype) or sense.cvprofilemachinevalue(ftype)
         valid=bool(profile) and profile!='Invalid'
-        missing=[k for k in ('#C','C#','syls') if not av(ftype,analang,k)]
+        missing=[k for k in PRIMITIVES if not av(ftype,analang,k)]
         if not missing:
             return None
         first_bucketing=len(missing)==3 # nothing known yet: the old 'seeded' case
         if valid:
-            derive={'#C':   lambda:self.word_initial(profile),
-                    'C#':   lambda:self.word_final(profile),
+            derive={PRIM_INITIAL: lambda:self.word_initial(profile),
+                    PRIM_FINAL:   lambda:self.word_final(profile),
                     'syls': lambda:str(self.syllable_count(profile))}
             for k in missing:
                 av(ftype,analang,k,derive[k]())
@@ -475,14 +493,15 @@ class CheckParameters(object):
         # syllable, and Longer on the verify page raises it. Kent,
         # 2026-10-02: "just give them 1 syl, and users can increase as
         # needed."
-        edges=[k for k in missing if k in ('#C','C#')]
+        edges=[k for k in missing if k in (PRIM_INITIAL,PRIM_FINAL)]
         beg,end=self.orthographic_edges(sense,ftype,analang) if edges else (None,None)
-        for k,e in (('#C',beg),('C#',end)):
+        for k,e in ((PRIM_INITIAL,beg),(PRIM_FINAL,end)):
             if k in edges:
                 av(ftype,analang,k,e or 'C')
         if 'syls' in missing:
             av(ftype,analang,'syls','1')
-        guessed=[e for k,e in (('#C',beg),('C#',end)) if k in edges and e is None]
+        guessed=[e for k,e in ((PRIM_INITIAL,beg),(PRIM_FINAL,end))
+                 if k in edges and e is None]
         if guessed or 'syls' in missing:
             return 'defaulted'
         return 'edges' if first_bucketing else 'backfilled'
@@ -687,7 +706,7 @@ class CheckParameters(object):
     def is_syllable_primitive_check(self,check=None):
         # the three sorts that establish the profile class (run on the whole
         # wordlist); none of them join.
-        return (check or self.check()) in ('#C','C#','syls')
+        return (check or self.check()) in PRIMITIVES
     # Annotation names that are NOT checks, however they got into the file.
     #
     # azt's checks are INTERNALLY defined (Analysis.renewchecks: _checknames per
@@ -736,8 +755,8 @@ class CheckParameters(object):
     # meant to read one day instead of testing cvt (the unified sort model);
     # today its readers are the predicates below, move_misfit's flip, and
     # seed_sense_primitives' repair of a stored 0.
-    PRIMITIVE_DATA_TYPES={'#C':  ('boolean',('C','V')),
-                          'C#':  ('boolean',('C','V')),
+    PRIMITIVE_DATA_TYPES={PRIM_INITIAL:('boolean',('C','V')),
+                          PRIM_FINAL:  ('boolean',('C','V')),
                           'syls':('cardinal',None)}
     def data_type(self,check=None):
         """'boolean' | 'cardinal' | 'open' for a location code."""
@@ -790,8 +809,8 @@ class CheckParameters(object):
         return self.data_type(check)=='boolean'
     def is_word_final_check(self,check=None):
         # a check about the END of the word — its verify list reads more
-        # naturally sorted from the end of the word (the 'C#' primitive).
-        return (check or self.check())=='C#'
+        # naturally sorted from the end of the word (the '_#' primitive).
+        return (check or self.check())==PRIM_FINAL
     def syllable_prep_complete(self,ps=None):
         """Task 1 (syllable PREP) is done when EVERY slice of all three primitive
         checks (#C/C#/syls) is verified. PREP is wordlist-wide, so the verify state
@@ -801,7 +820,7 @@ class CheckParameters(object):
         SyllableSliceDict). This one predicate gates the Task-1 board, the Task-2
         board, and SortSyllables.runcheck — single source of truth."""
         status=self.program.status
-        for chk in ('#C','C#','syls'):
+        for chk in PRIMITIVES:
             try:
                 n=status.node(cvt='σ',ps=self.SYLLABLE_PREP_PS,
                               profile=self.SYLLABLE_SLICE_SENTINEL,check=chk)
@@ -826,7 +845,7 @@ class CheckParameters(object):
         # this from becoming a way to make the app unusable.
         sl=getattr(self.program,'syllable_slices',None)
         if sl is not None and hasattr(sl,'unsorted'):
-            for chk in ('#C','C#','syls'):
+            for chk in PRIMITIVES:
                 try:
                     stuck=sl.unsorted(chk)
                     n_unsorted=len(stuck)
@@ -869,9 +888,9 @@ class CheckParameters(object):
     def syllable_group_name(self,check,group):
         """Human name for a specific 'S' group within a check — for verify
         title/instructions/button (e.g. 'consonant initial', '2 syllables')."""
-        if check=='#C':
+        if check==PRIM_INITIAL:
             return self.profile_class_initial_name(group)
-        if check=='C#':
+        if check==PRIM_FINAL:
             return self.profile_class_final_name(group)
         if check=='syls':
             return self.profile_class_count_name(group)
@@ -880,8 +899,8 @@ class CheckParameters(object):
         """Human name for a prep primitive CHECK itself (not a group within it),
         for the status line — so #C/C#/syls don't all read alike (they share one
         ftype, which is what cvcheckname keyed on)."""
-        return {'#C':_("word-initial sounds"),
-                'C#':_("word-final sounds"),
+        return {PRIM_INITIAL:_("word-initial sounds"),
+                PRIM_FINAL:_("word-final sounds"),
                 'syls':_("syllable counts")}.get(check or self.check())
     def profile_class_count_name(self,syls):
         # Two whole msgids, not a fragment + an 's' — assembling a sentence from
@@ -1069,8 +1088,8 @@ class CheckParameters(object):
     def build_checknames(self):
         self._checknames={
             'σ':{ 1:[
-                ('#C',_("Consonant Intial")),
-                ('C#',_("Consonant Final")),
+                (PRIM_INITIAL,_("Consonant Intial")),
+                (PRIM_FINAL,_("Consonant Final")),
                 ('syls',_("Syllable Count")),
                 ('lc', _("Whole Citation Word Syllable Profile")),
                 ('lx', _("Whole Root Syllable Profile")),
@@ -1235,6 +1254,11 @@ class CheckParameters(object):
         if (isinstance(check,str) and len(check)>1 and check[0] in 'CV'
                 and check[1:].isdigit()):
             return check[0]
+        # An EDGE LOCATION, the check of a word with no profile yet in a pool (its
+        # class's member: '#C' …; Kent 2026-12-04). Its segment says the tier.
+        edge={'#C':'C','C#':'C','C1#V':'C','#V':'V','V#':'V','V1#C':'V'}
+        if check in edge:
+            return edge[check]
     def cvcheckname(self,code=None):
         if self.cvt() == 'T':
             code='T'

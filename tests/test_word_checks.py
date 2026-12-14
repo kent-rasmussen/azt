@@ -452,17 +452,19 @@ def test_each_syllable_check_is_named_for_itself():
 
 
 def test_a_prep_primitive_is_still_named_for_itself():
-    """The other half of the same method: #C/C#/syls share one ftype, so
-    they are named by the primitive rather than the form."""
+    """The other half of the same method: #_/_#/syls share one ftype, so
+    they are named by the primitive rather than the form.
+    (Kent 2026-12-04: primitives renamed #C→#_, C#→_#)"""
     p = _params(ftype='lc')
     p.cvt = lambda: 'σ'
     for attr in ('cvcheckname', 'is_syllable_primitive_check',
                  'syllable_check_name', 'check'):
         setattr(p, attr,
                 getattr(analysis_inputs.CheckParameters, attr).__get__(p))
-    p._check = '#C'
+    p._check = '#_'
     p._cvchecknames = {}
-    assert p.cvcheckname('#C') == 'word-initial sounds'
+    assert p.cvcheckname('#_') == 'word-initial sounds'
+    assert p.cvcheckname('_#') == 'word-final sounds'
     assert p.cvcheckname('syls') == 'syllable counts'
 
 

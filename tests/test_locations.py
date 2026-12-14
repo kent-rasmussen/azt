@@ -103,21 +103,24 @@ def test_parse_code_takes_single_segment_checks_only():
     assert L.parse_code('V1=V2=1') is None
 
 
-def test_carry_keeps_what_did_not_move_and_renames_it():
-    # CVC → CVCVC: C1 (#C) and V1 (V1#C) kept; C2 (C#) becomes C3; the C2 group was final, now medial
+def test_carry_leaves_edges_alone():
+    # Kent 2026-12-04: edge groups are named by place and verified in the pool field, so a
+    # profile change needs nothing carried for them (CVC → CVCVC; CV → VCV)
     fields = {'CVC': ['C1=p', 'V1=a', 'C2=t']}
-    ann = {'C1': 'p', 'V1': 'a', 'C2': 't'}
-    add, set_ann, clear = L.carry('CVCVC', fields, ann)
-    assert sorted(add) == ['C1=p', 'C3=t', 'V1=a']
-    assert set_ann == {'C1': 'p', 'V1': 'a', 'C3': 't'}
-    assert clear == ['C2']
+    assert L.carry('CVCVC', fields, {'C1': 'p', 'V1': 'a', 'C2': 't'}) == ([], {}, [])
+    assert L.carry('VCV', {'CV': ['C1=p', 'V1=a']}, {'C1': 'p', 'V1': 'a'}) == ([], {}, [])
 
 
-def test_carry_drops_what_moved():
-    # CV → VCV: C1 was #C, now C1#V; V1 (now #V) was the final vowel: both rechecked. The final
-    # vowel is still final — CV's V1 and VCV's V2 are both V# (2026-12-03) — so it is KEPT, as V2
-    add, set_ann, clear = L.carry('VCV', {'CV': ['C1=p', 'V1=a']}, {'C1': 'p', 'V1': 'a'})
-    assert add == ['V2=a'] and set_ann == {'V2': 'a'} and clear == ['C1', 'V1']
+def test_carry_keeps_an_inner_check_that_did_not_move():
+    # CCVC → CCVCV: C2 is 'C2 CC_' in both (inside the word); C1 is an edge: not carried
+    add, set_ann, clear = L.carry('CCVCV', {'CCVC': ['C1=p', 'C2=r']}, {'C1': 'p', 'C2': 'r'})
+    assert add == ['C2=r'] and set_ann == {'C2': 'r'} and clear == []
+
+
+def test_carry_drops_an_inner_check_that_moved():
+    # CVCCV → CVCVCV: C3 was 'C3 CVCC_' (after a cluster), now C3#C: sorted again
+    add, set_ann, clear = L.carry('CVCVCV', {'CVCCV': ['C3=d']}, {'C3': 'd'})
+    assert add == [] and set_ann == {} and clear == ['C3']
 
 
 def test_carry_ignores_codes_the_annotation_no_longer_holds_and_existing_ones():
@@ -145,10 +148,11 @@ def test_location_codes_follow_their_check_codes():
 
 
 def test_carry_keeps_pooled_verification_pooled():
-    single = {'CVC': ['C2=t']}
-    pooled = {'CVC': ['C2=t', 'C#=t']}
-    assert L.carry('CVCVC', single, {'C2': 't'})[0] == ['C3=t']
-    assert L.carry('CVCVC', pooled, {'C2': 't'})[0] == ['C3=t', 'C#=t']
+    # CVCV → CVCVC: C2 is C2#C (inside) in both
+    single = {'CVCV': ['C2=t']}
+    pooled = {'CVCV': ['C2=t', 'C2#C=t']}
+    assert L.carry('CVCVC', single, {'C2': 't'})[0] == ['C2=t']
+    assert L.carry('CVCVC', pooled, {'C2': 't'})[0] == ['C2=t', 'C2#C=t']
 
 
 def test_report_shows_merges_and_ends_with_the_summary():

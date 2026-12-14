@@ -1,5 +1,5 @@
 """The Trust dialog's list groups words that Trust would treat alike (Kent
-2026-11-12): one line per (profile, #C, C#, syls), listing its words, and the
+2026-11-12): one line per (profile, #_, _#, syls), listing its words, and the
 fewer-than-10 limit counts lines, not words."""
 from types import SimpleNamespace
 
@@ -38,8 +38,8 @@ def test_words_that_behave_alike_share_a_line():
     text = scope([FakeSense('bad', 'CVC'), FakeSense('ma', 'CV'),
                   FakeSense('back', 'CVC')])
     assert text.splitlines() == [
-        'bad, back  → CVC  (#C=C C#=C syls=1)',
-        'ma  → CV  (#C=C C#=V syls=1)']
+        'bad, back  → CVC  (#_=C _#=C syls=1)',
+        'ma  → CV  (#_=C _#=V syls=1)']
 
 
 def test_many_alike_words_are_still_listed():
