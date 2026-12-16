@@ -19,9 +19,51 @@
 - ?check on bug with getprofile in reports bringing up taskchooser; fixed in other tasks, but not reports?
 - make showoriginalorthographyinreports a UI switch
 
-# Version 1.15.68 (2026-12-03)
+# Version 1.15.71 (2026-12-16)
+
+Confirmed by Kent (2026-12-16):
+- **Sort page 'Other …' offers the letters already decided.** For consonants and vowels, it posts
+  a small menu right there: the letters this lexicon already has that aren't a group on the page,
+  then "Something else" (the next number, as before). A letter picked names the new group; the
+  group joins that letter the usual way once it is verified. No letters yet: no menu, as before.
+
+# Version 1.15.70 (2026-12-16)
+
+Confirmed by Kent (2026-12-16):
+- **Verify page: cards can be moved.** A card leaving the page (clicked out, or dragged onto
+  another as the same word) leaves an empty space in its place; drag any card onto an empty space
+  to move it there (its old place becomes the empty space). Layout only: nothing is re-sorted.
+
+# Version 1.15.69 (2026-12-16)
 
 Awaiting verification:
+- **"Same vowels/consonants" pool codes drop " apart"**: `C1=C2=p`, `V1=V2=a`, as before pooling.
+  Which pool a word joins is decided by its profile (CaCa's V1=V2 is pooled and stored in the pool
+  field; Caa's is not, and stays in the CVV field). Codes stored as `… apart=x` are renamed once,
+  on load; the log says how many words.
+- A sorting page no longer offers the same word over and over after that word's profile changed
+  in the same session (2026-12-16: "you", re-profiled CV → V on the syllable pages, came back on
+  every final-vowel page, and each answer was stored where it was never read). A word whose
+  profile is no longer the slice it was listed under is moved to its new profile's slice (or left
+  out until the next load, if that slice isn't there yet); the log names each one.
+- Letters are verified whole, from groups that are verified now (pooled: in every profile that
+  has them). A verified letter with a member whose group is no longer verified (sent to be
+  reverified, joined into, or its pool grew) is unverified, and comes up again once that group is
+  verified; until then it isn't offered.
+- Letter pages show each group's pool under its profile, as a code for now (`V1#C`, `V#`,
+  `V1=V2`): the profile line is the shown word's own, which didn't say the group spans a pool.
+
+Confirmed:
+- **Dragging a sort group looks the same from any part of it.** Pressing the word or its picture
+  outlines (dashed) and drags the whole group button, on single groups and on letters (pictures no
+  longer drag as themselves). Both backends.
+- A sort group under a dragged one gets the solid outline as one piece, not part by part.
+- **The refresh (cycle) buttons start no drag**, including right after another drag. A drop on one
+  still lands on its group.
+
+# Version 1.15.68 (2026-12-03)
+
+Confirmed by Kent (2026-12-16):
 - **Pooled verification has its own field.** Every check that sorts a place in the word (first or
   last consonant or vowel, the first vowel of a consonant-initial word, inner places like the
   second vowel, and the "same vowels/consonants" checks whose slots are apart) is verified in one
@@ -29,13 +71,15 @@ Awaiting verification:
   `V1=V2 apart=a`). A profile's own field keeps only what has no place: "same" checks whose slots
   touch (CVV's V1=V2) and tone codes. Everything that reads or writes verification still sees one
   list per profile, so sorting, verifying, status, letters and the form rebuild work as before.
+- **The syllable-prep values are renamed** `#C` → `#_` and `C#` → `_#` (the value C/V says what;
+  the name says where). Their old annotations, their codes in `<form> primitive verification`,
+  status entries and a saved current check are renamed once, on load.
+
+Awaiting verification:
 - A code stands while the word still has that place: a profile change keeps it (CVC → CVCVC
   keeps first consonant, first vowel and final consonant), and a word whose final changes from
   consonant to vowel loses only its final-consonant code. "Not …" now clears only its profile's
   own codes; the edges its syllable-prep values still give stay verified.
-- **The syllable-prep values are renamed** `#C` → `#_` and `C#` → `_#` (the value C/V says what;
-  the name says where). Their old annotations, their codes in `<form> primitive verification`,
-  status entries and a saved current check are renamed once, on load.
 - **Edge groups are stored by place** (`#C`, `C#`, `#V`, `V#`, `C1#V`, `V1#C`) instead of by the
   check that sorts them in the word's profile (`C2` of CVC). Reading and writing by check name
   works as before. On load, edge groups still under a check name move to their place, and edge

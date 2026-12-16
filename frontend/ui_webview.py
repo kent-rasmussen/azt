@@ -2727,17 +2727,31 @@ class _WebviewWidget:
                 pass
 
     # ── Drag and drop ─────────────────────────────────────────────────
+    def _dnd_owner_js(self):
+        """`dnd_owner`'s wid for the page, or 'null'. A sort group's parts each
+        drag and take drops, but the page outlines (and pictures) the OWNER —
+        the group's frame — so a drag looks the same whichever part was
+        pressed (widgets.js makeDraggable)."""
+        owner = getattr(self, 'dnd_owner', None)
+        wid = getattr(owner, '_wid', None)
+        return 'null' if wid is None else str(int(wid))
+
+    def no_drag(self):
+        """A press on this widget starts no drag, even inside a draggable one
+        (the engine would otherwise drag the nearest draggable ancestor)."""
+        _js(getattr(self, '_wv_window', None), f'makeNoDrag({self._wid})')
+
     def draggable_bindings(self):
         wv = getattr(self, '_wv_window', None)
-        _js(wv, f'makeDraggable({self._wid})')
+        _js(wv, f'makeDraggable({self._wid}, {self._dnd_owner_js()})')
         _api.register(self._wid, 'dnd_start', lambda d: self._on_dnd_start(d))
         _api.register(self._wid, 'dnd_end', lambda d: self._on_dnd_end(d))
 
     def dnd_bindings(self):
         self.initial_widget = False
+        wv = getattr(self, '_wv_window', None)
         if self.droppable:
-            wv = getattr(self, '_wv_window', None)
-            _js(wv, f'makeDroppable({self._wid})')
+            _js(wv, f'makeDroppable({self._wid}, {self._dnd_owner_js()})')
             _api.register(self._wid, 'dnd_commit', lambda d: self._on_dnd_commit(d))
             _api.register(self._wid, 'dnd_enter', lambda d: self.dnd_focus_on())
             _api.register(self._wid, 'dnd_leave', lambda d: self.dnd_focus_off())

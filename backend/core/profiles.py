@@ -941,9 +941,15 @@ class ProfileAnalyzer:
         codes for a location the word no longer has are dropped (C_1_C → C_1_V: its C# code
         goes, #C stays). Returns (words moved, codes dropped)."""
         ftype = ftype or self.program.params.ftype()
-        moved = dropped = named = ungrouped = 0
+        moved = dropped = named = ungrouped = unapart = 0
         for s in self.program.db.senses:
             try:
+                # '=' pool codes lose their ' apart' (Kent 2026-12-16: 'C1=C2=p'; the
+                # profile says which pool). poolverification reads both; this rewrites.
+                if any(str(c).rpartition('=')[0].endswith(locations.LEGACY_APART)
+                       for c in s._rawverificationtextvalue(s.POOL_VPROFILE, ftype)):
+                    s.poolverification(ftype, value=s.poolverification(ftype, valid_only=False))
+                    unapart += 1
                 current = s.cvprofilevalue(ftype)
                 stored = (s.verificationtextvalue(current, ftype, raw=True)
                           if current and current != 'Invalid' else [])
@@ -958,7 +964,10 @@ class ProfileAnalyzer:
                 ungrouped += n_gone
             except Exception as e:
                 log.info("pool verification move skipped for %s: %s", getattr(s, 'id', '?'), e)
-        if moved or dropped or named or ungrouped:
+        if unapart:
+            log.info("Pool verification: %d word(s) had '… apart' codes renamed ('V1=V2 apart=a' "
+                     "→ 'V1=V2=a').", unapart)
+        if moved or dropped or named or ungrouped or unapart:
             log.info("Pool verification: %d word(s) had located codes moved from their profile "
                      "field to the pool field; %d pool code(s) dropped (a location the word no "
                      "longer has). Edge groups: %d renamed from check to place ('C2' of CVC → "

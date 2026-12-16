@@ -225,6 +225,11 @@ html, body {
    solid and thicker = "this is where it would land" — because colour may
    accompany meaning but must never be the thing carrying it. `outline`
    rather than `border`: it is drawn outside the box and reflows nothing. */
+/* Pictures never drag as themselves (see _setImage); the engine's own switch
+   too, for WebKit, where the attribute alone may not stop an image drag. */
+.wv-img {
+    -webkit-user-drag: none;
+}
 .wv-dragging {
     opacity: 0.5;
     outline: 3px dashed #555;

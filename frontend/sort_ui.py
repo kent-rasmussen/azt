@@ -166,6 +166,25 @@ class SortPresenter(PresenterBase):
     def progressbar(self, parent, **kwargs):
         return ui.Progressbar(parent, **kwargs)
 
+    def post_menu(self, widget, items, xy=None):
+        """Post a small menu of [(label, cmd), …] now, at `xy` (screen x, y; the
+        click) or under `widget` — for a LEFT click that offers choices (the
+        sort page's 'Other …'), where attach_context_menu is right-click."""
+        try:
+            self.dismiss_context_menu()
+            m=ui.Menu(widget, tearoff=0)
+            for label, cmd in items:
+                m.add_command(label=label, command=self._context_invoke(cmd))
+            self._open_context_menu=m
+            self._context_post_serial=None
+            if xy is None:
+                xy=(widget.winfo_rootx(),
+                    widget.winfo_rooty()+widget.winfo_height())
+            m.tk_popup(*xy)
+        except Exception as e:
+            log.info("menu failed (%s); first choice taken", e)
+            items[-1][1]() # the old behaviour: 'Something else'
+
     def attach_context_menu(self, widget, items):
         """Right-click menu on ONE widget (a word on the verify page, a group on
         the distinguish/macrosort pages). ``items`` is [(label, cmd), …]; falsy
@@ -1788,6 +1807,7 @@ class SortPresenter(PresenterBase):
                 for e in list(getattr(self,'_vpage',None) and
                               self._vpage['rows'] or []):
                     if any(e['sense'] is g for g in gone or []):
+                        self.vacate_verify_cell(e['bf'])
                         e['bf'].destroy()
                 self._samesort_refresh()
             w.dnd_commit=dnd_commit
@@ -1806,6 +1826,72 @@ class SortPresenter(PresenterBase):
         if len(slots)<=slot:
             slots.extend([None]*(slot+1-len(slots)))
         slots[slot]=cell
+
+    def vacate_verify_cell(self, cell):
+        """`cell` (a verify-page card) is about to leave the page: put an empty
+        box in its slot that takes a dropped card, so cards can be MOVED around
+        the page, not only dropped on each other to join them (Kent 2026-12-03:
+        "drop targets on all vacated spaces so we can move cards around").
+        Layout only: no sort data changes. Call BEFORE destroying the cell."""
+        vp=getattr(self,'_vpage',None)
+        if not vp:
+            return None
+        slots=vp.get('slots') or []
+        k=next((i for i,w in enumerate(slots) if w is cell),None)
+        if k is None:
+            return None
+        bc=vp['bc']
+        try:
+            # No border (Kent 2026-12-16): the gap is plain; a drag over it
+            # still shows the drop-target outline.
+            ph=ui.Frame(vp['scroller'].content, row=k//bc, column=k%bc,
+                        sticky='nsew')
+            ui.Label(ph, text=' ', row=0, column=0) # a line's height, not 0
+            ph.droppable=True
+            ph.dnd_bindings()
+            ph.dnd_commit=lambda source,event,_ph=ph: self._move_card_to(source,_ph)
+        except Exception as e:
+            log.info("verify page: no drop space left for slot %s (%s)",k,e)
+            return None
+        slots[k]=ph
+        self._remap_verify_page()
+        return ph
+
+    def _move_card_to(self, source, space):
+        """A card dropped on an empty space: it moves there, and the space it
+        left takes its place (the two swap slots)."""
+        entry=getattr(source,'samesort_entry',None)
+        vp=getattr(self,'_vpage',None)
+        if entry is None or not vp:
+            return
+        cell=entry['bf']
+        slots=vp.get('slots') or []
+        ks=next((i for i,w in enumerate(slots) if w is cell),None)
+        kv=next((i for i,w in enumerate(slots) if w is space),None)
+        if ks is None or kv is None:
+            log.info("verify page move: card or space not found (%s, %s)",ks,kv)
+            return
+        bc=vp['bc']
+        try:
+            cell.grid(row=kv//bc, column=kv%bc)
+            space.grid(row=ks//bc, column=ks%bc)
+        except Exception as e:
+            log.info("verify page move failed: %s",e)
+            return
+        slots[ks],slots[kv]=space,cell
+        log.info("verify page: %s moved from slot %s to %s",
+                 entry['sense'].id,ks,kv)
+        self._remap_verify_page()
+
+    def _remap_verify_page(self):
+        """tkinter's virtualized page maps rows by slot: re-read them."""
+        vp=getattr(self,'_vpage',None)
+        remap=vp.get('remap') if vp else None
+        if remap is not None:
+            try:
+                remap()
+            except Exception as e:
+                log.info("verify page remap skipped: %s",e)
 
     def _slot_key(self, cell, default):
         """(row, column) of `cell` now — rows shift when a split inserts one;

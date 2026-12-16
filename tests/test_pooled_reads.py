@@ -12,6 +12,9 @@ class Sense:
     def annotationvaluebyftypelang(self, ftype, lang, check):
         return self.groups.get(check)
 
+    def cvprofilevalue(self, ftype):
+        return self.profile
+
 
 class Status:
     def __init__(self, task):
@@ -47,17 +50,32 @@ def test_the_to_sort_list_spans_the_pool_each_word_by_its_own_check():
     task = NS(pool_members=lambda check, profile: [('Noun', 'CVC', 'C2'), ('Noun', 'CVCVC', 'C3')],
               program=NS(params=NS(ftype=lambda: 'lc')), analang='en')
     status = Status(task)
-    program = NS(status=status, params=NS(cvt=lambda: 'C', check=lambda: 'C2'),
+    program = NS(status=status, params=NS(cvt=lambda: 'C', check=lambda: 'C2', ftype=lambda: 'lc'),
                  slices=NS(ps=lambda: 'Noun', profile=lambda: 'CVC',
                            senses=lambda ps, profile: bys[(ps, profile)]))
     s = NS(program=program)
     s.categorizebygrouping = lambda fn, sense, **kw: Settings.categorizebygrouping(s, fn, sense, **kw)
+    s._reslot_stale = lambda ps, profile: Settings._reslot_stale(s, ps, profile)
     s.storesettingsfile = lambda **kw: None
     Settings.updatesortingstatus(s)
     assert status.tosort_list == [b, c]
     assert status.sorted_list == ['a']
     assert status.tosort_bool is True
     assert status.written == {('Noun', 'CVC', 'C2'): ['t'], ('Noun', 'CVCVC', 'C3'): []}
+
+
+def test_a_word_whose_profile_changed_leaves_its_old_slice():
+    # Kent 2026-12-16: 'you' re-profiled CV → V stayed in the CV slice and came back on every
+    # final-vowel page. Listed under CV but now 'V': moved to V's slice, not offered for CV.
+    you = Sense('you', 'V', {})
+    ka = Sense('ka', 'CV', {})
+    bysense = {'Pronoun': {'CV': [you, ka], 'V': []}}
+    program = NS(params=NS(ftype=lambda: 'lc'), db=NS(sensesbyps_profile={}),
+                 slices=NS(_profilesbysense=bysense,
+                           senses=lambda ps, profile: bysense[ps][profile]))
+    s = NS(program=program)
+    assert Settings._reslot_stale(s, 'Pronoun', 'CV') == [ka]
+    assert bysense['Pronoun'] == {'CV': [ka], 'V': [you]}
 
 
 def test_the_per_check_reload_does_not_walk_the_pool():

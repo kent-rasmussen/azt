@@ -97,15 +97,25 @@ def segment_index(profile, check):
 
 
 EQUAL_CHECK = re.compile(r'^([CV])\d+(?:=\1\d+)+$')
-APART = ' apart'   # an equality location's suffix: 'V1=V2 apart'
+# The suffix '=' locations carried until 2026-12-16 ('V1=V2 apart'). Kent: "I'd rather just have
+# C1=C2=p" — the PROFILE decides which pool a word joins, so the name needn't. Kept only to read
+# and rename codes written with it (ProfileAnalyzer.move_pool_verifications).
+LEGACY_APART = ' apart'
+
+
+def is_equality_location(location):
+    """Is `location` an '=' pool (V1=V2, C1=C2=C3 …)? Its name is the check's own."""
+    return bool(EQUAL_CHECK.match(str(location or '')))
 
 
 def equality_location(profile, check):
-    """The pool of an '=' check (V1=V2, C1=C2=C3 …) in `profile` (Kent 2026-12-03): '<check> apart'
-    when every two consecutive slots have the other type between them (CVCV, VCV, CVCVC: harmony,
-    copying — one question in all of them); None when any two TOUCH (CVV: a long vowel; CCV: a
-    geminate or cluster — a different question), so those stay unpooled, sorted one profile at a time.
-    None also for anything that isn't an '=' check, or a slot the profile hasn't."""
+    """The pool of an '=' check (V1=V2, C1=C2=C3 …) in `profile` (Kent 2026-12-03): the check's own
+    name, when every two consecutive slots have the other type between them (CVCV, VCV, CVCVC:
+    harmony, copying — one question in all of them); None when any two TOUCH (CVV: a long vowel;
+    CCV: a geminate or cluster — a different question), so those stay unpooled, sorted one profile
+    at a time. The same name can be pooled in one profile and not in another (C1=C2 of CVC vs CCV):
+    which, the profile says. None also for anything that isn't an '=' check, or a slot the profile
+    hasn't."""
     if not EQUAL_CHECK.match(check or ''):
         return None
     idx = [segment_index(profile, part) for part in check.split('=')]
@@ -113,11 +123,11 @@ def equality_location(profile, check):
         return None
     if any(b - a < 2 for a, b in zip(idx, idx[1:])):
         return None
-    return check + APART
+    return check
 
 
 def check_location(profile, check):
-    """The location a profile's check sorts (C2 of CVC → 'C#'; V1=V2 of CVCV → 'V1=V2 apart');
+    """The location a profile's check sorts (C2 of CVC → 'C#'; V1=V2 of CVCV → 'V1=V2');
     None if it has none. A class ('C1C': words with no profile yet) sorts its locations by name."""
     if CLASS.match(profile or ''):
         return check if check in class_locations(profile) else None
@@ -154,7 +164,7 @@ def checks_of(profile):
 
 # POOL VERIFICATION (Kent 2026-12-03/04). Every segmental check that sorts a LOCATION is verified in
 # ONE field per word that no profile names, '<ftype> pool verification', as location codes ('#C=p',
-# 'C#=t', 'V#=a', 'V2#C=e', 'V1=V2 apart=a'). A code stands while the word still has that location:
+# 'C#=t', 'V#=a', 'V2#C=e', 'V1=V2=a'). A code stands while the word still has that location:
 # its profile (or, with none, its #_/_# primitives for the EDGES) — so a profile change keeps what
 # stays in place (CVC → CVCVC keeps #C, V1#C and C#), and C_1_C → C_1_V is a real change for C#
 # alone. A profile's own field keeps only what has no location: unpooled checks (touching '='
@@ -232,7 +242,8 @@ def edge_ok(location, initial=None, final=None):
 def _is_location_code_name(name, located):
     """A name in a profile field that is a LOCATION, not a check: written there before the pool
     field, beside its check code (pooled 'C#=t', 'V2#C=e', 'C2 CC_=d')."""
-    return name in located or '#' in name or name.endswith(APART) or name.endswith('_')
+    return (name in located or '#' in name or name.endswith(LEGACY_APART)
+            or name.endswith('_'))
 
 
 def split_codes(profile, codes):
@@ -321,6 +332,9 @@ def sync_location_codes(profile, codes, pooled=()):
     out = []
     for code in codes:
         name, _sep, group = code.rpartition('=')
+        if by_loc.get(name) == name:
+            out.append(code)   # an '=' check: its location has its own name (2026-12-16)
+            continue
         if name in by_loc and groups.get(by_loc[name]) != group:
             continue                                           # its check moved on
         if '#' in name and name not in by_loc:

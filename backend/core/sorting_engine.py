@@ -1492,7 +1492,7 @@ class Sort(Categories):
         (Kent 2026-12-04: primitives renamed #C→#_, C#→_#; the location test below
         still reads LOCATION names.)"""
         loc=self.pooled_location()
-        if not loc or str(loc).endswith(locations.APART):
+        if not loc or locations.is_equality_location(loc):
             return None # an '=' pool implies no edge: 'Not …' names the profile
         profile=profile or self.program.slices.profile()
         params=self.program.params
@@ -2026,7 +2026,13 @@ class Sort(Categories):
         if category in ["NONEOFTHEABOVE",'ok']:
             """If there are no groups yet, or if the user asks for
             another group, make a new group."""
-            category=self.add_int_group(macrosort=macrosort)
+            name=getattr(self,'_new_group_name',None)
+            self._new_group_name=None
+            if name and not macrosort:
+                # 'Other …' → an existing letter (Kent 2026-12-03)
+                category=self.add_named_group(name)
+            else:
+                category=self.add_int_group(macrosort=macrosort)
             """Add button later, after marking sort group"""
         else:
             if category == 'skip':
@@ -2382,7 +2388,9 @@ class Sort(Categories):
             # 'curse' eight times (Kent 2026-11-30). A row's "different" takes its
             # whole unit out (remove_item_from_glyph).
             seen,items=set(),[]
-            for i in sorted(self.program.alphabet.glyph_members()[group]):
+            # Only groups that can be judged now (eligible_members): one sent back
+            # to be reverified waits off this page until it is verified again.
+            for i in sorted(self.program.alphabet.eligible_members(group)):
                 unit=tuple(self.program.alphabet.unit_items(i))
                 if unit not in seen:
                     seen.add(unit)
@@ -2699,6 +2707,12 @@ class Sort(Categories):
             if not self.currentsortitems:
                 self._verify_ended_by=why
                 self.verifycanary.destroy()
+            else:
+                # its slot becomes a space a card can be moved into (Kent 2026-12-03)
+                try:
+                    self.program.sort_ui.vacate_verify_cell(bf or b)
+                except Exception as e:
+                    log.info("verify row space not left: %s",e)
             (bf or b).destroy()
         def notok():
             # Syllable PREP (Task 1): a flagged word doesn't belong in this group;

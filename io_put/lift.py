@@ -4486,8 +4486,13 @@ class Sense(Node,FieldParent):
             self._rawverificationtextvalue(self.POOL_VPROFILE,ftype,
                     value=['{}={}'.format(l,g) for l,g in value.items() if g] or [])
         out={}
+        legacy=self._pool_locations().LEGACY_APART
         for code in self._rawverificationtextvalue(self.POOL_VPROFILE,ftype):
             name,sep,group=str(code).rpartition('=')
+            if name.endswith(legacy):
+                # 'V1=V2 apart' → 'V1=V2' (Kent 2026-12-16): the profile says which pool;
+                # rewritten in place on load (ProfileAnalyzer.move_pool_verifications)
+                name=name[:-len(legacy)]
             if sep and group:
                 out[name]=group
         if valid_only:

@@ -168,14 +168,41 @@ class SortButtonFrame(ui.ScrollingFrame):
             x.destroy()
         def sortnext():
             self.sortitem.destroy()
+        def named(letter):
+            """'Other …' → a letter already decided: the new group starts with
+            that name instead of the next number (sortselected reads it)."""
+            if not waiting():
+                return
+            self.task._new_group_name=letter
+            vardict['NONEOFTHEABOVE'].set(True)
+            sortnext()
         def differentbutton():
             vardict['NONEOFTHEABOVE']=ui.BooleanVar()
+            press={}
+            def remember(event=None):
+                press['xy']=(getattr(event,'x_root',None),getattr(event,'y_root',None))
+            def other():
+                # A SMALL MENU, RIGHT HERE (Kent 2026-12-03): the letters already
+                # decided for this cvt that aren't a group on this page, then
+                # 'Something else' (the next number, as before). None → as before.
+                if not waiting():
+                    return
+                letters=self.letters_for_new_group()
+                if not letters:
+                    return different()
+                xy=press.get('xy')
+                if not xy or None in xy:
+                    xy=None
+                self.program.sort_ui.post_menu(difb,
+                        [(l,lambda l=l:named(l)) for l in letters]
+                        +[(_("Something else"),different)], xy)
             difb=ui.Button(bf1, text=newgroup,
-                        cmd=different,
+                        cmd=other,
                         anchor='w',
                         relief='flat',
                         font='instructions',
                         column=0, row=0, sticky='ew')
+            difb.bind('<Button-1>', remember, add='+')
         # Pooled, name the LOCATION (Sort.check_label), not the page profile's check.
         label=getattr(self.task,'check_label',None)
         try:
@@ -485,6 +512,19 @@ class SortButtonFrame(ui.ScrollingFrame):
         # hole doesn't show). The sweep itself is `regrid_group_buttons`, which
         # a column-count change needs identically.
         self.regrid_group_buttons()
+    def letters_for_new_group(self):
+        """Letters already decided for this cvt that aren't a group on this page
+        (sorted); [] on a letters page, tone, syllables, or with no letters yet."""
+        if self.macrosort or self.cvt not in ('C','V'):
+            return []
+        try:
+            glyphs=self.program.alphabet.glyphs()
+        except Exception as e:
+            log.info("no letters for a new group: %r",e)
+            return []
+        here=set(self.groups or ())|set(getattr(self,'groupvars',{}) or ())
+        return sorted(g for g in glyphs
+                      if g and not g.isdigit() and g!='NA' and g not in here)
     def addgroupbutton(self,group):
         # log.info("SortButtonFrame addgroupbutton for {group}".format(group=group))
         if self.exitFlag.istrue():
@@ -712,11 +752,30 @@ class _GroupButtonFrame(object):
             out.append(w)
             out+=_GroupButtonFrame.join_parts(w)
         return out
+    def cycle_parts(self):
+        """The cycle controls — the refresh button, and on a letter its cycle
+        frame — which join_parts' callers leave out: they are not drag SOURCES
+        (Kent, 2026-12-16: "the cycle button shouldn't be a drag target; drop
+        target is fine"). Unwired, a drop on one still reaches the group frame
+        around it."""
+        out=[r for r in (getattr(self,'refreshbutton',None),
+                         getattr(self,'refresh_frame',None))
+             if r is not None]
+        for r in out:
+            try:
+                r.no_drag() #the frame around it is draggable: block the walk up
+            except Exception as e:
+                log.info("cycle control left draggable (%s): %s",
+                         type(r).__name__,e)
+        return out
     def join_dnd_on(self, widgets):
         """Make each of `widgets` a drag source and a drop target for joining
         this group. `dragthreshold` keeps a click a click: these buttons sort a
         word on click, cycle on the refresh button, and may carry a right-click
-        menu, and the dnd layer otherwise starts the drag on ButtonPress."""
+        menu, and the dnd layer otherwise starts the drag on ButtonPress.
+        Every one names THIS frame as its `dnd_owner`, so the drag look is the
+        whole button's, whichever part was pressed (Kent, 2026-12-03: the word
+        and the picture differed)."""
         for w in widgets:
             if getattr(w,'_join_wired',False):
                 continue    # the frame survives a cycle to the next example; its
@@ -724,6 +783,7 @@ class _GroupButtonFrame(object):
             try:
                 w._join_wired=True
                 w.draggable=w.droppable=True
+                w.dnd_owner=self
                 w.dragthreshold=8
                 w.draggable_bindings()
                 w.dnd_bindings()
@@ -1176,7 +1236,7 @@ class SortGroupButtonFrame(ui.Frame,_GroupButtonFrame):
         glyph=self.parent if isinstance(self.parent,SortGlyphGroupButtonFrame) \
             else None
         (glyph if glyph is not None else self).join_dnd_on(
-                                    [self]+self.join_parts(self))
+                        [self]+self.join_parts(self,skip=self.cycle_parts()))
     """buttons"""
     def labelbutton(self):
         # 'nsew', matching `playbutton` — the three ways of showing the word
@@ -1379,12 +1439,33 @@ class SortGroupButtonFrame(ui.Frame,_GroupButtonFrame):
         # inline markup would need anyway.
         profile,check=self.shown_profile_check()
         col=self.ncolumns()
-        if self.check_segments_row(self,check,profile,column=col) is None:
+        # THE POOL ON A SECOND LINE (Kent 2026-12-16), as its code for now
+        # ('V1#C', 'V#', 'V1=V2'): the line above is the shown word's own profile,
+        # which doesn't say the group spans a pool. Only these (letter) pages
+        # show the check, and their rows come from different pools.
+        pool=self.pool_code()
+        holder=(ui.Frame(self,column=col,padx=0,pady=0,ipadx=0,ipady=0)
+                if pool else self)
+        gk={'column':0,'row':0} if pool else {'column':col}
+        if self.check_segments_row(holder,check,profile,**gk) is None:
             # Not a positional check (or no profile): keep the two-line form
             # rather than show a profile with nothing marked, which would say
             # less than what it replaced.
             text=f"{profile}\n{check}" if profile else check
-            ui.Label(self, text=text, column=col)
+            ui.Label(holder, text=text, **gk)
+        if pool:
+            ui.Label(holder, text=pool, font='small', column=0, row=1)
+    def pool_code(self):
+        """The location code of this group's pool ('V1#C'), or None when not
+        sorting pooled (or the check has no location)."""
+        fn=getattr(self.task,'pooled_location',None)
+        if fn is None:
+            return None
+        try:
+            return fn(self.check,self.kwargs.get('profile'))
+        except Exception as e:
+            log.info("pool code not shown for %s: %r",self.group,e)
+            return None
     def shown_profile_check(self):
         """(profile, check) of the example word now SHOWN. Pooled, the example can
         come from any profile of the pool, so the group's own (profile, check) —
@@ -1560,6 +1641,13 @@ class SortGlyphGroupButtonFrame(ui.Frame,_GroupButtonFrame):
                 w.destroy()
             profile,check=item.shown_profile_check()
             row=self.check_segments_row(f,check,profile,row=0,column=0,sticky='')
+            # the shown item's POOL under it, as on the letter-verify rows
+            # (make_check_button; Kent 2026-12-16)
+            pool=item.pool_code()
+            if pool:
+                p=ui.Label(f,text=pool,font='small',row=1,column=0,sticky='')
+                p.bind('<Button-1>', self.next_item, add='+')
+                p.bind('<Button-3>', self._prev_item_only, add='+')
             if row is not None:
                 self.check_label['text']=''
                 # The segments sit ON the cycle control, so they must cycle too —
@@ -1728,5 +1816,6 @@ class SortGlyphGroupButtonFrame(ui.Frame,_GroupButtonFrame):
         if kwargs.get('joinable'):
             # the letter's own parts (its frame, the letter, its cycle button);
             # its word buttons wire themselves to it (maybe_join_dnd)
-            self.join_dnd_on([self]+self.join_parts(self,skip=self.items))
+            self.join_dnd_on([self]+self.join_parts(
+                                self,skip=self.items+self.cycle_parts()))
         log.info(_("Built SortGlyphGroupButtonFrame for {group}").format(group=self.group))

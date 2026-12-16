@@ -1005,6 +1005,11 @@ class Gridded():
             return
         self.bind("<Enter>", self.dnd_focus_on, add='+')
         self.bind("<Leave>", self.dnd_focus_off, add='+')
+    def no_drag(self):
+        """A press on this widget starts no drag. Nothing to do here: tkinter
+        drags only widgets bound by draggable_bindings, never their masters
+        (ui_webview has to block the page's walk up to a draggable ancestor)."""
+        return
     def _arm_drag(self,event):
         self._drag_origin=(event.x_root,event.y_root)
     def _disarm_drag(self,event=None):
@@ -1119,6 +1124,7 @@ class Gridded():
     def dnd_end(self, target, event):
         self._autoscroll_stop() #never leave it scrolling after the drop
         self.initial_widget=False
+        self._dnd_look()._dnd_source=False
         if target and hasattr(target,'dnd_focus_off'):
             target.dnd_focus_off()
         self.dnd_focus_off()
@@ -1130,8 +1136,19 @@ class Gridded():
     def dnd_accept(self, source, event):
         if self.droppable:
             return self
+    def _dnd_look(self):
+        """The widget that SHOWS the drag: `dnd_owner` (a sort group's frame,
+        set on every part of it) or this one. So a drag from the word and one
+        from its picture look the same (Kent, 2026-12-03)."""
+        o=getattr(self,'dnd_owner',None)
+        return o if o is not None else self
     DND_LOOK=('background','highlightbackground','highlightthickness')
     def dnd_focus_on(self,event=None):
+        look=self._dnd_look()
+        if self.initial_widget:
+            look._dnd_source=True
+        look._dnd_paint(getattr(look,'_dnd_source',False))
+    def _dnd_paint(self,initial):
         # Remember the widget's OWN look first, so focus_off puts THAT back.
         # Forcing theme.background and highlightthickness=0 on <Leave> stripped
         # the border and colour a sort-group button was built with, so a button
@@ -1144,18 +1161,19 @@ class Gridded():
                 except Exception:
                     pass
             self._dnd_rest=rest
-        if self.initial_widget:
+        if initial:
             self['highlightbackground']='black'
             self['highlightthickness']=1
         self['background']=self.theme.activebackground
     def dnd_focus_off(self,event=None):
-        rest=getattr(self,'_dnd_rest',None)
-        self._dnd_rest=None
+        look=self._dnd_look()
+        rest=getattr(look,'_dnd_rest',None)
+        look._dnd_rest=None
         if rest is None:
             return #never focused: nothing to undo
         for k,v in rest.items():
             try:
-                self[k]=v
+                look[k]=v
             except Exception:
                 pass
     def dnd_enter(self, source, event):
@@ -1166,7 +1184,10 @@ class Gridded():
         of which work for me"""
         return
     def dnd_leave(self, source, event):
-        if not self.initial_widget:
+        # not while the pointer is still over the DRAGGED group's own parts:
+        # leaving one of them must not take the "being dragged" look away
+        if (not self.initial_widget and
+                not getattr(self._dnd_look(),'_dnd_source',False)):
             self.dnd_focus_off()
     def dnd_commit(self, source, event):
         """I may need to sort out how this and dnd_end relate"""

@@ -22,7 +22,7 @@ from tonefixture import ANALANG, load_lift, reload_lift, sense
 
 def test_pool_checks_are_every_located_check():
     assert L.pool_checks('CVC') == {'C1': '#C', 'V1': 'V1#C', 'C2': 'C#',
-                                    'C1=C2': 'C1=C2 apart'}
+                                    'C1=C2': 'C1=C2'}
     assert L.pool_checks('CVCVC')['C2'] == 'C2#C'                       # inside: pooled too
     assert 'V1=V2' not in L.pool_checks('CVV')                          # touching: unpooled
     assert L.edge_checks('CVCVC') == {'C1': '#C', 'V1': 'V1#C', 'C3': 'C#'}
@@ -50,8 +50,8 @@ def test_an_edge_stands_while_the_primitives_give_it():
 
 
 def test_the_locations_a_word_has():
-    assert L.locations_of_word('CVC', 'C', 'C') == {'#C', 'V1#C', 'C#', 'C1=C2 apart'}
-    assert L.locations_of_word('CVC', 'C', 'V') == {'#C', 'V1#C', 'C1=C2 apart'}
+    assert L.locations_of_word('CVC', 'C', 'C') == {'#C', 'V1#C', 'C#', 'C1=C2'}
+    assert L.locations_of_word('CVC', 'C', 'V') == {'#C', 'V1#C', 'C1=C2'}
     assert L.locations_of_word(None, 'C', 'C', '1') == {'#C', 'V1#C', 'C#'}
     assert L.locations_of_word(None, 'C', 'C', None) is None             # can't tell
 
@@ -84,7 +84,7 @@ def test_a_write_splits_and_a_read_merges(tmp_path, monkeypatch):
     eye.verificationtextvalue('CVC', 'lc', value=['C1=k', 'V1=a', 'C2=n', 'C1=C2=NA'])
     assert eye.verificationtextvalue('CVC', 'lc', raw=True) == []
     assert eye.poolverification('lc') == {'#C': 'k', 'V1#C': 'a', 'C#': 'n',
-                                          'C1=C2 apart': 'NA'}
+                                          'C1=C2': 'NA'}
     assert sorted(eye.verificationtextvalue('CVC', 'lc')) == sorted(
         ['C1=k', 'V1=a', 'C2=n', 'C1=C2=NA'])
     assert eye.cvverificationforcheck('lc', 'C2') == 'n'

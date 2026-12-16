@@ -658,6 +658,7 @@ class Alphabet():
                             self.items_present.add(self.verificationcode(**k))
         self._drop_partly_verified_pool_items()
         self.cull_glyph_members()
+        self.unverify_letters_with_ineligible_members()
     def _drop_partly_verified_pool_items(self):
         """POOLED: a letter item is eligible only when its POOL group is verified —
         every member holding that group has it verified (and distinguished), not
@@ -723,7 +724,42 @@ class Alphabet():
         group_pairs_to_distinguish), but it is a parking spot, not a letter —
         never offer it for verification."""
         sorted={g for g in self.glyphs() if g != 'NA'} #constrained by cvt
-        return sorted-{i for k,v in self.glyphdict().items() for i in v}
+        return {g for g in sorted-{i for k,v in self.glyphdict().items() for i in v}
+                if self.all_members_eligible(g)}
+    def eligible_members(self,glyph):
+        """`glyph`'s members whose group can be judged now: in items_present —
+        verified, distinguished, and pooled, verified in every member (Kent
+        2026-12-16: a group sent to be reverified came back on the letter page, as
+        membership outlives verification). Membership itself is untouched."""
+        members=self.glyph_members().get(glyph,set())
+        present=getattr(self,'items_present',None)
+        if present is None:
+            return set(members)
+        return {m for m in members if m in present}
+    def all_members_eligible(self,glyph):
+        """A letter is judged only WHOLE (Kent 2026-12-16): every member's group
+        verified now. One sent back to be reverified holds its letter until it is
+        verified again — and then the letter comes up, unverified meanwhile
+        (unverify_letters_with_ineligible_members)."""
+        members=self.glyph_members().get(glyph,set())
+        return bool(members) and self.eligible_members(glyph)==set(members)
+    def unverify_letters_with_ineligible_members(self):
+        """A verified letter with a member whose group is no longer verified (a
+        reverify, a join into it, a pool gaining profiles) is unverified: it is
+        heard again once that group is. Run after items_present is rebuilt."""
+        if getattr(self,'items_present',None) is None:
+            return []
+        out=[]
+        for cvt,glyphs in list(self.glyphdict().items()):
+            for g in list(glyphs):
+                if g in self.glyph_members() and not self.all_members_eligible(g):
+                    self.mark_glyph_not_done(g,cvt)
+                    out.append(g)
+        if out:
+            log.info("Letters to verify again (a member's group is not verified now): %s",
+                     sorted(out))
+            self.save_settings()
+        return out
     def itemstosort(self):
         """Pooled: one item per unit (unit_items), so a pool group is shown once."""
         items=sorted(self._itemstomacrosort)

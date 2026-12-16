@@ -77,25 +77,44 @@ def test_a_check_maps_to_its_location_and_back():
     assert L.check_location('CVCVC', 'C2') == 'C2#C'
     assert L.check_location('NCV', 'C1') == 'C2 CC_'   # C1 = the literal C; N is a C here
     assert L.check_location('CV', 'C2') is None
-    assert L.checks_of('CVC') == {'C1': '#C', 'V1': 'V1#C', 'C2': 'C#', 'C1=C2': 'C1=C2 apart'}
+    assert L.checks_of('CVC') == {'C1': '#C', 'V1': 'V1#C', 'C2': 'C#', 'C1=C2': 'C1=C2'}
     assert L.members('C#', ['CV', 'CVC', 'CVCVC']) == [('CVC', 'C2'), ('CVCVC', 'C3')]
 
 
 def test_equality_checks_pool_only_where_their_slots_are_apart():
     # Kent 2026-12-03: separated slots pool; touching slots (long V, geminate/cluster) stay unpooled
-    assert L.check_location('CVCV', 'V1=V2') == 'V1=V2 apart'
-    assert L.check_location('VCV', 'V1=V2') == 'V1=V2 apart'
-    assert L.check_location('CVCVC', 'V1=V2') == 'V1=V2 apart'
+    # Kent 2026-12-16: the pool is named by the check itself; the PROFILE says whether it pools
+    assert L.check_location('CVCV', 'V1=V2') == 'V1=V2'
+    assert L.check_location('VCV', 'V1=V2') == 'V1=V2'
+    assert L.check_location('CVCVC', 'V1=V2') == 'V1=V2'
     assert L.check_location('CVV', 'V1=V2') is None
     assert L.check_location('CVVC', 'V1=V2') is None
-    assert L.check_location('CVC', 'C1=C2') == 'C1=C2 apart'
+    assert L.check_location('CVC', 'C1=C2') == 'C1=C2'
     assert L.check_location('CCV', 'C1=C2') is None
-    assert L.check_location('CVCVCV', 'V1=V2=V3') == 'V1=V2=V3 apart'
+    assert L.check_location('CVCVCV', 'V1=V2=V3') == 'V1=V2=V3'
     assert L.check_location('CVVCV', 'V1=V2=V3') is None          # one touching pair: unpooled
     assert L.check_location('CV', 'V1=V2') is None                # no second slot
-    assert L.members('V1=V2 apart', ['CV', 'CVV', 'CVCV', 'VCV', 'CVCVC']) == [
+    assert L.members('V1=V2', ['CV', 'CVV', 'CVCV', 'VCV', 'CVCVC']) == [
         ('CVCV', 'V1=V2'), ('VCV', 'V1=V2'), ('CVCVC', 'V1=V2')]
     assert 'V1=V2' not in L.checks_of('CVV')
+    assert L.is_equality_location('V1=V2') and not L.is_equality_location('V#')
+
+
+def test_equality_codes_by_field_not_by_name():
+    # Caa (CVV) keeps V1=V2 in its profile field; CaCa (CVCV) in the pool field
+    assert L.split_codes('CVV', ['V1=V2=a']) == (['V1=V2=a'], {})
+    assert L.split_codes('CVCV', ['V1=V2=a']) == ([], {'V1=V2': 'a'})
+    assert L.merge_codes('CVCV', [], {'V1=V2': 'a'}) == ['V1=V2=a']
+    assert L.merge_codes('CVV', ['V1=V2=a'], {'V1=V2': 'b'}) == ['V1=V2=a']   # not CVV's pool
+    # a word re-profiled CVCV → CVV loses the pooled code; it has no such pool
+    assert 'V1=V2' not in L.locations_of_word('CVV', 'C', 'V')
+    # legacy profile-field location codes are still recognised (and dropped)
+    assert L.split_codes('CVCV', ['V1=V2=a', 'V1=V2 apart=a']) == ([], {'V1=V2': 'a'})
+
+
+def test_sync_keeps_equality_check_codes():
+    # its location has its own name: the check's code is not a stale location code
+    assert 'C1=C2=p' in L.sync_location_codes('CVC', ['C1=p', 'C2=p', 'C1=C2=p'])
 
 
 def test_parse_code_takes_single_segment_checks_only():

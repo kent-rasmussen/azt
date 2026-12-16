@@ -887,6 +887,11 @@ function _setImage(el, src, compound, px, scaleto) {
     img.className = 'wv-img';
     img.src = src;
     img.alt = '';
+    // NEVER DRAGGED AS ITSELF. An <img> is natively draggable, so a press on
+    // a sort group's picture dragged the bare picture while a press on its word
+    // dragged the button (Kent, 2026-12-16). Not draggable, the press starts
+    // the drag of the widget it sits in (makeDraggable), word or picture alike.
+    img.draggable = false;
     if (px) {
         const n = parseInt(px, 10);
         if (n > 0) {
@@ -1968,12 +1973,66 @@ function batchCreate(specs) {
 
 let _dragSourceWid = null;
 
-function makeDraggable(wid) {
+// A PRESS HERE STARTS NO DRAG (Kent, 2026-12-16: "the cycle button shouldn't
+// be a drag target"). Not making it draggable is not enough: the engine walks
+// up from a pressed child to the nearest draggable ancestor and drags THAT —
+// the group's frame. So the press is remembered, and makeDraggable's dragstart
+// cancels when the press began in one. A drop on it still reaches the frame
+// around it.
+//   ASKED AT DRAGSTART, from what the page last saw (Kent, 2026-12-16: after a
+// drag from a picture, a press on the cycle button dragged again). After a
+// drag the engine may not deliver the next press to the page at all, and
+// dragstart's own coordinates are not reliable here — so the pointer's last
+// position from plain MOVES, which keep coming, is checked too.
+let _pressTarget = null;
+let _pressXY = null;
+let _moveXY = null;
+for (const t of ['pointerdown', 'mousedown']) {
+    document.addEventListener(t, (e) => {
+        _pressTarget = e.target;
+        _pressXY = [e.clientX, e.clientY];
+    }, true);
+}
+for (const t of ['pointermove', 'mousemove']) {
+    document.addEventListener(t, (e) => { _moveXY = [e.clientX, e.clientY]; },
+                              {capture: true, passive: true});
+}
+for (const t of ['pointerup', 'mouseup', 'dragend']) { // no press outlives its release
+    document.addEventListener(t, () => { _pressTarget = null; }, true);
+}
+function _inNoDrag(node) {
+    return !!(node && node.closest && node.closest('[data-wv-no-drag]'));
+}
+function _pressWasNoDrag(e) {
+    // ONE answer, freshest source first: a stale one (an old press position)
+    // must not cancel a real drag from a picture.
+    if (_pressTarget) return _inNoDrag(_pressTarget);
+    const xy = _moveXY || _pressXY || [e.clientX, e.clientY];
+    return _inNoDrag(document.elementFromPoint(xy[0], xy[1]));
+}
+function makeNoDrag(wid) {
+    const el = _widgets.get(wid);
+    if (el) el.dataset.wvNoDrag = '1';
+}
+
+// THE OWNER IS WHAT MOVES (Kent, 2026-12-03: "click and drag on SGBF should
+// show a consistent animation whether the word or image is clicked"). A sort
+// group's parts are each draggable, so the outline and the engine's snapshot
+// were of whichever part was pressed — the whole word, or only its picture.
+// `ownerWid` names the group's frame: every part outlines and pictures THAT.
+function _dndOwner(el, ownerWid) {
+    const o = (ownerWid === null || ownerWid === undefined)
+              ? null : _widgets.get(ownerWid);
+    return o || el;
+}
+
+function makeDraggable(wid, ownerWid) {
     const el = _widgets.get(wid);
     if (!el || el.dataset.wvDrag) return;   // once: a second set would fire twice
     el.dataset.wvDrag = '1';
     el.draggable = true;
     el.style.cursor = 'grab';
+    const owner = _dndOwner(el, ownerWid);
 
     // THE FEEDBACK IS OURS, NOT THE ENGINE'S. WebKitGTK draws a translucent
     // snapshot of the dragged element under the cursor; QtWebEngine draws
@@ -1990,10 +2049,20 @@ function makeDraggable(wid) {
     // and a bubbling drop would join once per enclosing part.
     el.addEventListener('dragstart', (e) => {
         e.stopPropagation();
+        if (_pressWasNoDrag(e)) { e.preventDefault(); return; }
         _dragSourceWid = wid;
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', String(wid));
-        el.classList.add('wv-dragging');
+        // The snapshot under the cursor: the owner, held where it was grabbed.
+        // Without this a press on a picture dragged the bare picture.
+        if (owner !== el && e.dataTransfer.setDragImage) {
+            try {
+                const r = owner.getBoundingClientRect();
+                e.dataTransfer.setDragImage(owner, e.clientX - r.left,
+                                            e.clientY - r.top);
+            } catch (err) { /* engine without it: the outline still shows */ }
+        }
+        owner.classList.add('wv-dragging');
         // Notify Python of drag start
         if (window.pywebview && window.pywebview.api) {
             window.pywebview.api.on_event(wid, 'dnd_start', {x: e.clientX, y: e.clientY});
@@ -2002,9 +2071,11 @@ function makeDraggable(wid) {
 
     el.addEventListener('dragend', (e) => {
         e.stopPropagation();
-        el.classList.remove('wv-dragging');
-        document.querySelectorAll('.wv-drop-target').forEach(
-            d => d.classList.remove('wv-drop-target'));
+        owner.classList.remove('wv-dragging');
+        document.querySelectorAll('.wv-drop-target').forEach(d => {
+            d.classList.remove('wv-drop-target');
+            d._wvDropDepth = 0;
+        });
         _dragSourceWid = null;
         if (window.pywebview && window.pywebview.api) {
             window.pywebview.api.on_event(wid, 'dnd_end', {});
@@ -2050,10 +2121,14 @@ function makeDraggable(wid) {
     }, true);
 })();
 
-function makeDroppable(wid) {
+function makeDroppable(wid, ownerWid) {
     const el = _widgets.get(wid);
     if (!el || el.dataset.wvDrop) return;   // once: a second set would drop twice
     el.dataset.wvDrop = '1';
+    // The OWNER lights up, whichever part is under the pointer. Counted: moving
+    // from one part to another fires the new part's dragenter BEFORE the old
+    // part's dragleave, so a plain add/remove would leave the owner dark.
+    const owner = _dndOwner(el, ownerWid);
 
     el.addEventListener('dragover', (e) => {
         e.preventDefault();
@@ -2071,18 +2146,21 @@ function makeDroppable(wid) {
     el.addEventListener('dragenter', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        el.classList.add('wv-drop-target');
+        owner._wvDropDepth = (owner._wvDropDepth || 0) + 1;
+        owner.classList.add('wv-drop-target');
     });
 
     el.addEventListener('dragleave', (e) => {
         e.stopPropagation();
-        el.classList.remove('wv-drop-target');
+        owner._wvDropDepth = Math.max(0, (owner._wvDropDepth || 0) - 1);
+        if (!owner._wvDropDepth) owner.classList.remove('wv-drop-target');
     });
 
     el.addEventListener('drop', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        el.classList.remove('wv-drop-target');
+        owner._wvDropDepth = 0;
+        owner.classList.remove('wv-drop-target');
         const sourceWid = parseInt(e.dataTransfer.getData('text/plain'));
         if (window.pywebview && window.pywebview.api) {
             window.pywebview.api.on_event(wid, 'dnd_commit', {

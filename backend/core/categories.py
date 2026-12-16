@@ -486,6 +486,16 @@ class Categories:
             self.program.status.store()
         log.info("Groups (appended): {groups}".format(groups=groups))
         return str(newgroup)
+    def add_named_group(self,name):
+        """A new sort group named `name` (a letter already decided, from the sort
+        page's 'Other …' menu; Kent 2026-12-03), as add_int_group adds a number."""
+        groups=self.program.status.groups(wsorted=True)
+        if name not in groups:
+            groups.append(name)
+            self.program.status.groups(groups,wsorted=True)
+            self.program.status.store()
+        log.info("New group named ‘%s’ (an existing letter)",name)
+        return name
     def rename_group(self,x,y,updatestatus=True):
         # Read 'verified' BEFORE the work: the status reload inside it culls
         # done to the groups it finds, which by then are named y, so x was

@@ -1441,6 +1441,44 @@ class Settings(SettingsUI):
             # ALLOK (fully verified) is never a sort group.
             if v not in ['ALLOK']:
                 self._groups.append(v)
+    def _reslot_stale(self, ps, profile):
+        """The senses of slice (ps, profile), after moving out any whose CURRENT
+        profile is another one (Kent 2026-12-16: 'you' re-profiled CV → V on the
+        syllable pages stayed in the CV slice, so the final-vowel pool kept
+        offering it, and every answer went under a check its profile hasn't —
+        the same word, page after page). Moved into its own slice when that
+        exists, else just dropped until the slices are next rebuilt. A class
+        slice ('C1C') keeps only words that still have no profile."""
+        from backend.core import locations
+        slices=self.program.slices
+        senses=slices.senses(ps=ps,profile=profile)
+        ftype=self.program.params.ftype()
+        is_class=bool(locations.CLASS.match(profile or ''))
+        stale=[]
+        for s in senses:
+            own=s.cvprofilevalue(ftype)
+            own=None if own in (None,'','Invalid',False) else own
+            if (own is not None) if is_class else (own!=profile):
+                stale.append((s,own))
+        if not stale:
+            return senses
+        bysense=getattr(slices,'_profilesbysense',{})
+        byps=getattr(self.program.db,'sensesbyps_profile',{})
+        for s,own in stale:
+            if not is_class:
+                for container in (bysense,byps):
+                    old=container.get(ps,{}).get(profile)
+                    if old and s in old:
+                        old.remove(s)
+                    new=container.get(ps,{}).get(own) if own else None
+                    if new is not None and s not in new:
+                        new.append(s)
+            _log.info("slice %s/%s: %s is now profile %r; moved out", ps, profile,
+                      getattr(s,'id','?'), own)
+        if is_class:
+            slices.__dict__.get('_class_senses',{}).pop(ps,None) # rebuilt on next read
+        gone={id(s) for s,_own in stale}
+        return [s for s in senses if id(s) not in gone]
     def updatesortingstatus(self, store=True, **kwargs):
         """This reads LIFT to create lists for sorting, populating lists of
         sorted and unsorted senses, as well as sorted (but not verified) groups.
@@ -1477,7 +1515,7 @@ class Settings(SettingsUI):
             todo,done=[],[]
             for m_ps,m_profile,m_check in members:
                 groups=set()
-                for sense in self.program.slices.senses(ps=m_ps,profile=m_profile):
+                for sense in self._reslot_stale(m_ps,m_profile):
                     v=fn(task,sense,m_check)
                     if v in ['','None',None]:
                         todo.append(sense)
