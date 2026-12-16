@@ -433,17 +433,18 @@ class Categories:
                         kwargs.get('profile') or self.program.slices.profile())
         write=kwargs.pop('write',True) #avoid duplicate
         sorting=kwargs.get('sorting',True) #Default to verify button
-        log.info(_("Removing sense {id} from subcheck {group}").format(id=item.id,group=group))
+        # From a verify page, "verify row dropped (why): …" already records it
+        (log.debug if sorting else log.info)(
+            _("Removing sense {id} from subcheck {group}").format(id=item.id,group=group))
         #This should only *mod* if already there
         # check and group go positionally; passing them in kwargs too raised
         # "got multiple values for argument 'group'" (resort, 2026-11-25)
         self.setitemgroup(item,check,'',**{k:v for k,v in kwargs.items()
                                             if k not in ('check','group')})
         tgroups=self.getitemgroup(item,check)
-        log.info("Checking that removal worked")
+        # A success echoes "Removing sense …" above; only a failure is logged.
         if tgroups in [[],'',[''],None]:
-            log.info("Field removal succeeded! LIFT says '{}', = []."
-                                                            "".format(tgroups))
+            pass
         elif len(tgroups) == 1:
             tgroup=tgroups[0]
             log.error("Field removal failed! LIFT says '{}', != []."

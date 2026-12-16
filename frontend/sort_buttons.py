@@ -579,7 +579,7 @@ class SortButtonFrame(ui.ScrollingFrame):
         b.buttonframe=self #so a button can reach the frame that owns it
         self.groupvars[group]=b.var()
         self.groupbuttonlist.append(b)
-        log.info('Group added: {group}'.format(group=group))
+        log.debug('Group added: {group}'.format(group=group)) # one line per page instead
     def reset_selected(self):
         for k in self.groupvars:
             self.groupvars[k].set(False)
@@ -685,6 +685,7 @@ class SortButtonFrame(ui.ScrollingFrame):
             for i, group in enumerate(self.groups):
                 self.addgroupbutton(group)
                 task.waitprogress(i * 100 // max(len(self.groups),1))
+            log.info("group buttons built: %s", list(self.groupvars))
             if not self.remove_on_click:
                 self.getanotherskip(self.content.anotherskip,self.groupvars)
         # Force one scroll reflow now that ALL group buttons + skip exist. The
@@ -1357,7 +1358,6 @@ class SortGroupButtonFrame(ui.Frame,_GroupButtonFrame):
             log.info("group tooltip: no cvt (%s)",e)
         return _("group {group}").format(group=self.group)
     def refresh(self):
-        log.info("SGBF refresh called")
         # Same guard as `backup`, for the same reason: the command route is
         # blocked by the disabled state today, but nothing says it always
         # will be, and a group of one has no other example to show.

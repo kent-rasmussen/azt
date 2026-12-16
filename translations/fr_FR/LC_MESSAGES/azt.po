@@ -10775,6 +10775,20 @@ msgid "Other letter"
 msgstr "Autre lettre"
 
 #, fuzzy
+msgid "Something else"
+msgstr "Autre chose"
+
+#, fuzzy, python-brace-format
+msgid ""
+"A-Z+T has been open a long time and is running low on system resources ({n} "
+"of {limit} open files). Your work is saved; please quit and start A-Z+T "
+"again soon, before it is forced to close."
+msgstr ""
+"A-Z+T est ouvert depuis longtemps et manque de ressources système ({n} "
+"fichiers ouverts sur {limit}). Votre travail est enregistré ; veuillez "
+"quitter et relancer A-Z+T bientôt, avant qu’il ne soit forcé de se fermer."
+
+#, fuzzy
 msgid "(none)"
 msgstr "(aucun)"
 

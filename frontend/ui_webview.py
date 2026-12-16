@@ -318,7 +318,7 @@ def _request_refit(window, trigger, delay=0.4):
         # read off a real log at all — and that pairing is what plan 2 of the
         # window-sizing item needs.
         window._refit_trigger = trigger
-        log.info("window {}: fit requested by {}".format(
+        _wlog("window {}: fit requested by {}".format(
                     getattr(window, '_wid', 'root'), trigger))
         # BEFORE the fit, and not inside it: `fit_to_content` returns at its
         # first guard for a fullscreen window, and the page this check
@@ -385,6 +385,37 @@ def _switch(name):
     console's switches box, and does not persist invisibly into the next run
     the way an exported variable does."""
     return name in sys.argv
+
+
+_layout_faults = {}
+
+
+def _fault_kind(owner, text):
+    """A layout fault's KIND: the window class and the message with its numbers
+    (sizes, positions, wids) taken out — the same "Please Wait…" title drawn
+    outside its frame was 180 lines in one log (audit 2026-12-03)."""
+    return (type(owner).__name__, ''.join(c for c in str(text) if not c.isdigit()))
+
+
+def _first_of_kind(owner, text):
+    """Count this fault; True for the 1st, 10th, 100th, 1000th … of its kind."""
+    k = _fault_kind(owner, text)
+    n = _layout_faults[k] = _layout_faults.get(k, 0) + 1
+    return n == 1 or str(n).rstrip('0') == '1'
+
+
+def _seen_note(owner, text):
+    n = _layout_faults.get(_fault_kind(owner, text), 1)
+    return '' if n == 1 else ' (seen {}×)'.format(n)
+
+
+def _wlog(msg, *args):
+    """Window MECHANICS (show/hide, fits, page waits, widget waits): logged only
+    with --log-windows (audit 2026-12-03: ~13,000 lines of a 19 h log; Kent: "I'm
+    lost in the point of all the rest"). Windows made, size changes, slow waits
+    and layout faults stay in the log without it."""
+    if _switch('--log-windows'):
+        log.info(msg, *args)
 
 
 def _switch_value(name):
@@ -1201,6 +1232,58 @@ def _badge(window, label, program=None):
     _js(window, code)
 
 
+_fd_state = {'raised': False, 'warned': False}
+
+
+def _open_files_check():
+    """Each native window holds ~10 open files and is never freed (see
+    _close_native_window), so a long session can reach the per-process limit
+    and die with "GLib-ERROR: Creating pipes for GWakeup: Too many open files"
+    (Kent 2026-12-03, 2026-12-14). Called after each new window: the first time
+    it raises the soft limit to the hard one (often 1024 → far more); after
+    that it tells the user, once, when 80% of the limit is in use, so they can
+    save and restart instead of losing the session. Linux/macOS only."""
+    try:
+        import resource
+    except ImportError:
+        return  # Windows: no such limit to manage here
+    try:
+        soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+        if not _fd_state['raised']:
+            _fd_state['raised'] = True
+            want = hard if hard != resource.RLIM_INFINITY else 65536
+            want = min(want, 65536)
+            # TEMPORARY (Kent 2026-12-16: test at 512). Remove these two lines
+            # to restore the raise.
+            want = 512
+            log.warning("TEMPORARY TEST: open-files limit set to %s", want)
+            if soft != resource.RLIM_INFINITY and soft != want:
+                resource.setrlimit(resource.RLIMIT_NOFILE, (want, hard))
+                log.info("open-files limit raised from %s to %s (each window "
+                         "holds some, and windows are kept)", soft, want)
+                soft = want
+        fd_dir = '/proc/self/fd' if os.path.isdir('/proc/self/fd') else '/dev/fd'
+        n = len(os.listdir(fd_dir))
+        if abs(n - _fd_state.get('logged', -99)) >= 5:
+            _fd_state['logged'] = n
+            log.info("open files: %d (limit %s), %d native windows made", n,
+                     soft, len(_all_wv_windows))
+        if soft == resource.RLIM_INFINITY or _fd_state['warned']:
+            return
+        if n >= 0.8 * soft:
+            _fd_state['warned'] = True
+            log.warning("open files: %d of a %d limit, %d windows made", n,
+                        soft, len(_all_wv_windows))
+            from utilities.error_handler import notify_user
+            notify_user(_("A-Z+T has been open a long time and is running "
+                          "low on system resources ({n} of {limit} open "
+                          "files). Your work is saved; please quit and start "
+                          "A-Z+T again soon, before it is forced to close."
+                          ).format(n=n, limit=soft))
+    except Exception as e:
+        log.info("open-files check skipped: %r", e)
+
+
 def _close_native_window(owner, label='window'):
     """Retire a pywebview window — by HIDING it, not destroying it.
 
@@ -1263,7 +1346,7 @@ def _close_native_window(owner, label='window'):
         # garbage-collected at the wrong moment is what crashes. Left as it
         # was, the log went on asserting the retracted cause to every future
         # reader, in the one place a person looks first.
-        log.info("{} hidden rather than destroyed, by {}: reused, not "
+        _wlog("{} hidden rather than destroyed, by {}: reused, not "
                  "rebuilt, and freeing a pywebview window at the wrong "
                  "moment is what crashes Qt (see _close_native_window)"
                  "".format(label, who))
@@ -1681,7 +1764,7 @@ def _release_waiters(wid, why=''):
     with _waiter_lock:
         events = _waiters.pop(wid, [])
     if events:
-        log.info("releasing {} waiter(s) on widget {}{}".format(
+        _wlog("releasing {} waiter(s) on widget {}{}".format(
             len(events), wid, ' ({})'.format(why) if why else ''))
     for ev in events:
         ev.set()
@@ -2457,9 +2540,9 @@ class _WebviewWidget:
             log.info("widget {}: NOT waiting on widget {} — window {} has "
                      "already quit".format(self._wid, wid, gone))
             return
-        log.info("widget {}: waiting on widget {}".format(self._wid, wid))
+        _wlog("widget {}: waiting on widget {}".format(self._wid, wid))
         _waiter_for(wid).wait()
-        log.info("widget {}: wait on widget {} released".format(self._wid, wid))
+        _wlog("widget {}: wait on widget {} released".format(self._wid, wid))
 
     def _wait_host(self):
         """This window hosts its own wait, as far as the base knows.
@@ -5726,16 +5809,18 @@ class Toplevel(_WebviewWidget):
                                       for f in reversed(frames))
                 except Exception:
                     who = 'caller unknown'
-                log.info("window {}: created {}{} as {}, asked by {}, url={}"
+                # url only when it is NOT the usual page (always base.html)
+                log.info("window {}: created {}{} as {}, asked by {}{}"
                          "".format(
                     self._wid,
                     'HIDDEN' if create_hidden else 'visible',
                     ' (asked withdrawn)' if withdrawn else '',
                     type(self).__name__, who,
-                    html_path if os.path.exists(html_path) else '(NONE — will '
+                    '' if os.path.exists(html_path) else ', url=(NONE — will '
                     'load the server root and fail)'))
                 _all_wv_windows.append(self._wv_window)
                 _register_window_owner(self._wv_window, self)
+                _open_files_check()
                 # POLL EITHER WAY. The else-branch used to just set
                 # `_wv_loaded` with the comment "Root's on_loaded handles
                 # it" — and Root's on_loaded does NOT: it pushes the theme
@@ -5779,7 +5864,7 @@ class Toplevel(_WebviewWidget):
 
     def _on_loaded(self):
         """Called when this window's HTML/JS is ready."""
-        log.info(f"Toplevel {self._wid} JS ready — flushing {len(self._wv_js_queue)} queued calls")
+        _wlog(f"Toplevel {self._wid} JS ready — flushing {len(self._wv_js_queue)} queued calls")
         # SEND THE BACKLOG BEFORE ANNOUNCING READINESS. This used to set the
         # flag here and flush thirty lines further down, past several
         # synchronous round trips into the engine (hooks, theme, badge) —
@@ -5950,7 +6035,7 @@ class Toplevel(_WebviewWidget):
             # 2026-09-08: "my task window has no decoration, and I can't
             # change it's size"); the measurement costs one round trip and
             # is the only diagnostic these pages have.
-            log.info("window {}: fullscreen — measuring for the log, not "
+            _wlog("window {}: fullscreen — measuring for the log, not "
                      "resizing".format(self._wid))
             self._measure_only = True
         else:
@@ -6234,20 +6319,28 @@ class Toplevel(_WebviewWidget):
                         cw - prev[0], ch - prev[1])
         if cw > 10 and ch > 10:
             self._fit_measured = (cw, ch, self._fit_n, trigger)
-            log.info("window {}: fit #{} by {} measured {}x{} — {}".format(
+            # ONE LINE, and only when the size MOVED (SHRANK is the one to grep
+            # for); a SAME fit and the widest/tallest detail need --log-windows.
+            if verdict.startswith('SAME'):
+                _wlog("window {}: fit #{} by {} measured {}x{} — {}".format(
                         self._wid, self._fit_n, trigger, cw, ch, verdict))
-            log.info("window {}: fit measured {}x{} (probe {}x{}, client "
+            else:
+                log.info("window {} ({}): fit #{} by {} measured {}x{} — {}; "
+                         "widest leaf {}".format(self._wid, type(self).__name__,
+                                self._fit_n, trigger, cw, ch, verdict, wleaf))
+            _wlog("window {}: fit measured {}x{} (probe {}x{}, client "
                      "{}x{}, {} image(s) still loading); widest {} | widest "
                      "leaf {} | tallest {}".format(
                                         self._wid, cw, ch, probew, probeh,
                                         innerw, innerh, pending,
                                         widest, wleaf, tallest))
-        if displaced and displaced != '-':
+        if displaced and displaced != '-' and _first_of_kind(self, displaced):
             log.error("window {}: fit found a widget DRAWN OUTSIDE ITS "
                       "PARENT — {}. Its DOM parent is right, so it is being "
                       "laid out against a different box: a `display` that "
                       "does not establish one, or a grid placement the "
-                      "parent has no track for.".format(self._wid, displaced))
+                      "parent has no track for.{}".format(self._wid, displaced,
+                                                _seen_note(self, displaced)))
         # WAIT FOR THE PICTURES. Measuring now and resizing to the result
         # produces a window fitted to a page that is about to get bigger,
         # which is a crop the moment the image appears — and the app puts a
@@ -6278,11 +6371,12 @@ class Toplevel(_WebviewWidget):
         # so a kiosk page's geometry is in the log without its size being
         # touched.
         if getattr(self, '_measure_only', False):
-            log.info("window {}: measured {}x{} in a {}x{} fullscreen "
+            over = cw > innerw or ch > innerh
+            (log.info if over else _wlog)(
+                     "window {}: measured {}x{} in a {}x{} fullscreen "
                      "window — content {} the screen"
                      "".format(self._wid, cw, ch, innerw, innerh,
-                               'exceeds' if (cw > innerw or ch > innerh)
-                               else 'fits'))
+                               'exceeds' if over else 'fits'))
             return
         # A MEASUREMENT AT THE FLOOR IS NOT A MEASUREMENT. `_FIT_MIN` exists
         # so a sparse page cannot collapse to a sliver — but clamping UP to
@@ -6402,7 +6496,7 @@ class Toplevel(_WebviewWidget):
             # these that REFUSES the revert rather than correcting it after
             # the fact. See `_pin_min_size` for what it costs.
             self._pin_min_size(want_w, want_h, availw, availh)
-            log.info("window {}: fitted to content {}x{} (client was {}x{}, "
+            _wlog("window {}: fitted to content {}x{} (client was {}x{}, "
                      "screen {}x{})".format(self._wid, want_w, want_h,
                                             innerw, innerh, availw, availh))
             # THE BASELINE the drop is measured against. Without a reading
@@ -6489,7 +6583,7 @@ class Toplevel(_WebviewWidget):
                          "".format(self._wid, getattr(target, '_wid', '?')))
             return False
         _run_on_gui_thread(lambda: win.set_transient_for(pwin))
-        log.info("window {}: declared a dialog of window {} — the window "
+        _wlog("window {}: declared a dialog of window {} — the window "
                  "manager places it on its parent and keeps it there"
                  "".format(self._wid, getattr(target, '_wid', '?')))
         return True
@@ -6568,7 +6662,7 @@ class Toplevel(_WebviewWidget):
                 # what had been asked for.
                 if getattr(self, '_min_said', None) != (w, h):
                     self._min_said = (w, h)
-                    log.info("window {}: minimum FRAME size requested: {}x{} "
+                    _wlog("window {}: minimum FRAME size requested: {}x{} "
                              "(via geometry hints, MIN_SIZE) — {}x{} of "
                              "content plus a {}x{} decoration, so a configure "
                              "answered with the minimum leaves the page the "
@@ -6613,7 +6707,7 @@ class Toplevel(_WebviewWidget):
                 # (Kent, 2026-09-16) — was this same units error read as
                 # disobedience: 998-946 is 52 and 770-681 is 89, which is
                 # the decoration exactly. It was honoured all along.
-                log.info("window {}: minimum FRAME size requested: {}x{} "
+                _wlog("window {}: minimum FRAME size requested: {}x{} "
                          "(via {}) — {}x{} of content plus a {}x{} "
                          "decoration".format(self._wid, w, h,
                                              getattr(setter, '__name__',
@@ -6684,7 +6778,7 @@ class Toplevel(_WebviewWidget):
         _run_on_gui_thread(lambda: setter(w, h))
         if not getattr(self, '_said_pinning', False):
             self._said_pinning = True
-            log.info("window {}: default size pinned to {}x{} (client units — "
+            _wlog("window {}: default size pinned to {}x{} (client units — "
                      "see _pin_default_size on why the inset goes on the "
                      "minimum and not here), so a configure event answers "
                      "with this instead of the size the window was created at"
@@ -6842,7 +6936,7 @@ class Toplevel(_WebviewWidget):
             # given back, taken away — so clearing the count on success
             # would mean it never reached the cap in the one pattern the cap
             # exists for. It decays on TIME instead; see `_reassert`.
-            log.info("window {}: client area now {}x{} — the size the fit "
+            _wlog("window {}: client area now {}x{} — the size the fit "
                      "asked for".format(self._wid, w, h))
             return
         # SMALLER IN EITHER AXIS IS A CROP, and it is tested FIRST. Written
@@ -6883,7 +6977,7 @@ class Toplevel(_WebviewWidget):
             self._fit_asked = (w, h)
             self._reassert_strikes = 0
             return
-        log.info("window {}: client area now {}x{} (fit last asked for {})"
+        _wlog("window {}: client area now {}x{} (fit last asked for {})"
                  "".format(self._wid, w, h, asked))
 
     def _reassert(self, w, h, asked):
@@ -7126,10 +7220,11 @@ class Toplevel(_WebviewWidget):
             log.debug("window {}: displacement probe failed ({!r})"
                       "".format(self._wid, e))
             return
-        if isinstance(found, str) and found:
+        if isinstance(found, str) and found and _first_of_kind(self, found):
             log.error("window {}: WIDGET DRAWN OUTSIDE ITS PARENT — {}. The "
                       "DOM parent is right, so it is laying out against a "
-                      "different box.".format(self._wid, found))
+                      "different box.{}".format(self._wid, found,
+                                                _seen_note(self, found)))
 
     def _settle_placement(self, availw, availh):
         """Re-centre on the size the window ACTUALLY ended up, and say so."""
@@ -7142,7 +7237,7 @@ class Toplevel(_WebviewWidget):
         h = getattr(wv, 'height', None)
         x = getattr(wv, 'x', None)
         y = getattr(wv, 'y', None)
-        log.info("window {}: settled at {},{} sized {}x{} on {}x{}"
+        _wlog("window {}: settled at {},{} sized {}x{} on {}x{}"
                  "".format(self._wid, x, y, w, h, availw, availh))
         self._learn_origin(x, y, availw, availh)
         if isinstance(w, int) and isinstance(h, int) and w > 0 and h > 0:
@@ -7332,14 +7427,12 @@ class Toplevel(_WebviewWidget):
         #   So: centring is a real improvement where it is possible, and a
         # net loss where it is not. Said once per window, not per attempt.
         if not _can_position():
-            if not getattr(self, '_said_no_positioning', False):
-                self._said_no_positioning = True
-                log.info("window {}: leaving placement to the compositor — "
-                         "this display stack does not let a client place its "
-                         "own windows, and the attempt is not free (it "
-                         "re-configures the surface, which costs the window "
-                         "the size it was just given). --gdk-backend=x11 "
-                         "allows positioning.".format(self._wid))
+            # once per RUN: it is a fact about the display stack, not the window
+            _say_once("windows: leaving placement to the compositor — this "
+                      "display stack does not let a client place its own "
+                      "windows, and the attempt is not free (it re-configures "
+                      "the surface, which costs the window the size it was "
+                      "just given). --gdk-backend=x11 allows positioning.")
             return
         global _window_origin
         if _window_origin is None:
@@ -7397,11 +7490,11 @@ class Toplevel(_WebviewWidget):
             # Defer — replayed by _flush_wv_calls once this window has loaded
             self._wv_deferred.append((method, args))
             if method in ('show', 'hide'):
-                log.info("window {}: {}() deferred until its page loads"
+                _wlog("window {}: {}() deferred until its page loads"
                          "".format(self._wid, method))
             return
         if method in ('show', 'hide'):
-            log.info("window {}: pywebview {}() now".format(
+            _wlog("window {}: pywebview {}() now".format(
                 getattr(self, '_wid', 'root'), method))
         try:
             getattr(self._wv_window, method)(*args)
@@ -7428,7 +7521,7 @@ class Toplevel(_WebviewWidget):
                 kept.append(last_vis)
             dropped = len(queued) - len(kept)
             self._wv_deferred = kept
-            log.info("window {}: replaying deferred {}{}".format(
+            _wlog("window {}: replaying deferred {}{}".format(
                 getattr(self, '_wid', 'root'),
                 [m for m, _a in kept],
                 " (collapsed {} redundant show/hide)".format(dropped)
@@ -7486,11 +7579,11 @@ class Toplevel(_WebviewWidget):
         try:
             import traceback as _tb
             frame = _tb.extract_stack(limit=2)[0]
-            log.info("window {}: WITHDRAW (hide) requested by {}:{} in {}()"
+            _wlog("window {}: WITHDRAW (hide) requested by {}:{} in {}()"
                      "".format(self._wid, frame.filename.rsplit('/', 1)[-1],
                                frame.lineno, frame.name))
         except Exception as e:
-            log.info("window {}: WITHDRAW (hide) requested, caller unknown "
+            _wlog("window {}: WITHDRAW (hide) requested, caller unknown "
                      "({})".format(self._wid, e))
         self._wv_visible = False
         self._wv_call('hide')
@@ -7553,14 +7646,17 @@ class Toplevel(_WebviewWidget):
         # every LATER move is skipped on such a stack.
         try:
             wv.move(60, 60)
-            log.info("window {}: brought on-screen from its off-screen "
+            _wlog("window {}: brought on-screen from its off-screen "
                      "birthplace".format(self._wid))
         except Exception as e:
             log.info("window {}: could not place it on-screen ({!r})"
                      "".format(self._wid, e))
 
     def deiconify(self):
-        log.info("window {}: DEICONIFY (show) requested".format(self._wid))
+        _wlog("window {}: DEICONIFY (show) requested".format(self._wid))
+        # every page shown: open files grow from more than new windows (Kent
+        # 2026-12-16: 84 open, no warning — no window had been made since 73)
+        _open_files_check()
         was_hidden = not getattr(self, '_wv_visible', True)
         self._wv_visible = True
         self._place_onscreen()
@@ -7728,11 +7824,11 @@ class Toplevel(_WebviewWidget):
             # drift, so the line does not read as an alarm in the case it is
             # now the normal one.
             if want and getattr(self, '_born_kiosk', False):
-                log.info("window {}: fullscreen already set at creation — "
+                _wlog("window {}: fullscreen already set at creation — "
                          "nothing to toggle, asked by {}"
                          "".format(self._wid, who))
             else:
-                log.info("window {}: fullscreen already believed {} — no "
+                _wlog("window {}: fullscreen already believed {} — no "
                          "toggle sent, asked by {}. If the window is NOT in "
                          "that state, this line is the bug: the flag has "
                          "drifted from the compositor and nothing re-applies "
@@ -7883,7 +7979,7 @@ class Toplevel(_WebviewWidget):
         try:
             closing += _on_closing
             self._closing_wired = True
-            log.info("window {}: close box wired to {}".format(
+            _wlog("window {}: close box wired to {}".format(
                         self._wid, getattr(func, '__name__', func)))
         except Exception as e:
             log.info("window {}: couldn't wire the close box ({})"
@@ -8031,7 +8127,7 @@ class Toplevel(_WebviewWidget):
         # follow, the flow's own quit (_safe_quit_runwindow) reveals it then.
         if getattr(self, '_next_page_follows', False):
             self._next_page_follows = False
-            log.info("window {}: a next page follows; not revealing what it "
+            _wlog("window {}: a next page follows; not revealing what it "
                      "covers".format(self._wid))
             return
         parent = getattr(self, '_modal_on', None) \
@@ -8337,7 +8433,7 @@ class Toplevel(_WebviewWidget):
                 log.info("window {}: page wait has no timeout ({!r})"
                          "".format(self._wid, e))
             self._page_wait_at = time.monotonic()
-            log.info("window {}: page wait shown ({!r}) — no separate wait "
+            _wlog("window {}: page wait shown ({!r}) — no separate wait "
                      "window for this one".format(self._wid, msg))
             return True
         except Exception as e:
@@ -8397,7 +8493,9 @@ class Toplevel(_WebviewWidget):
         try:
             if getattr(holder, '_exists', False):
                 holder.destroy()
-            log.info("window {}: page wait cleared after {:.2f}s"
+            # a SLOW wait is a timing worth reading; a quick one is mechanics
+            (log.info if held >= 1 else _wlog)(
+                     "window {}: page wait cleared after {:.2f}s"
                      "".format(self._wid, held))
         except Exception as e:
             log.info("window {}: could not clear the page wait ({!r})"
@@ -8424,7 +8522,7 @@ class Toplevel(_WebviewWidget):
                 # So this reveal is not an optimisation, it is the feature.
                 if not getattr(self, '_wv_visible', True):
                     try:
-                        log.info("window {}: revealing it to show its own "
+                        _wlog("window {}: revealing it to show its own "
                                  "page wait".format(self._wid))
                         self.deiconify()
                     except Exception as e:
@@ -9152,6 +9250,7 @@ class Root(_WebviewWidget):
             if self._wv_window:
                 _all_wv_windows.append(self._wv_window)
                 _register_window_owner(self._wv_window, self)
+                _open_files_check()
 
         if not hasattr(program, 'tk_root'):
             program.tk_root = self
@@ -9178,7 +9277,7 @@ class Root(_WebviewWidget):
             self._wv_deferred.append((method, args))
             return
         if method in ('show', 'hide'):
-            log.info("window {}: pywebview {}() now".format(
+            _wlog("window {}: pywebview {}() now".format(
                 getattr(self, '_wid', 'root'), method))
         try:
             getattr(self._wv_window, method)(*args)
@@ -9204,7 +9303,7 @@ class Root(_WebviewWidget):
                 kept.append(last_vis)
             dropped = len(queued) - len(kept)
             self._wv_deferred = kept
-            log.info("window {}: replaying deferred {}{}".format(
+            _wlog("window {}: replaying deferred {}{}".format(
                 getattr(self, '_wid', 'root'),
                 [m for m, _a in kept],
                 " (collapsed {} redundant show/hide)".format(dropped)
@@ -9478,7 +9577,7 @@ class Root(_WebviewWidget):
         self._wv_call('show')
 
     def deiconify(self):
-        log.info("root window: DEICONIFY (show) requested")
+        _wlog("root window: DEICONIFY (show) requested")
         if getattr(self, '_created_hidden', False):
             # Not a refusal — the call still goes through — but a window
             # created hidden does not map on show() under pywebview, so if
@@ -9569,7 +9668,7 @@ class Root(_WebviewWidget):
         try:
             closing += _on_closing
             self._closing_wired = True
-            log.info("window {}: close box wired to {}".format(
+            _wlog("window {}: close box wired to {}".format(
                         self._wid, getattr(func, '__name__', func)))
         except Exception as e:
             log.info("window {}: couldn't wire the close box ({})"

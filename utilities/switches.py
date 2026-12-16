@@ -132,6 +132,12 @@ SWITCHES = [
         ('--log-heights', None,
          "Log the ancestor chain of every scroller on a page, to find where "
          "a height stopped propagating."),
+        ('--log-windows', None,
+         "Log every window show/hide, fit, page wait and widget wait (webview). "
+         "Off, only windows made, size changes and slow waits are logged."),
+        ('--log-formconform', None,
+         "Log every word the form update checks, not only the ones it changes "
+         "or refuses to change."),
         ]),
     ]
 

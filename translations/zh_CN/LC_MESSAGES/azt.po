@@ -10736,6 +10736,19 @@ msgid "Other letter"
 msgstr "其他字母"
 
 #, fuzzy
+msgid "Something else"
+msgstr "其他"
+
+#, fuzzy, python-brace-format
+msgid ""
+"A-Z+T has been open a long time and is running low on system resources ({n} "
+"of {limit} open files). Your work is saved; please quit and start A-Z+T "
+"again soon, before it is forced to close."
+msgstr ""
+"A-Z+T 已打开很长时间，系统资源即将不足（已打开 {n} 个文件，上限 {limit}）。"
+"您的工作已保存；请尽快退出并重新启动 A-Z+T，以免被强制关闭。"
+
+#, fuzzy
 msgid "(none)"
 msgstr "（无）"
 

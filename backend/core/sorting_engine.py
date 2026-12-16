@@ -579,7 +579,7 @@ class Sort(Categories):
         else:
             self.program.settings.setcheck(toverify=True)
         #if neither, this should call nprofile
-        self._safe_quit_runwindow()
+        self._end_page_keep_window() # runcheck reuses it
         self.runcheck()
     @staticmethod
     def location_rank(loc,check):
@@ -658,7 +658,7 @@ class Sort(Categories):
         p,c=target
         self.program.settings.setprofile(p)
         self.program.settings.setcheck(c)
-        self._safe_quit_runwindow()
+        self._end_page_keep_window() # runcheck reuses it
         self.runcheck()
     def nprofile(self):
         r=self.program.status.nextprofile(tosort=True)
@@ -666,14 +666,14 @@ class Sort(Categories):
             self.program.settings.setprofile(r)
         else:
             self.program.settings.setprofile(toverify=True)
-        self._safe_quit_runwindow()
+        self._end_page_keep_window() # runcheck reuses it
         self.runcheck()
     def nps(self):
         self.program.slices.nextps()
         r=self.program.status.nextprofile(tosort=True)
         if not r:
             self.program.status.nextprofile(toverify=True)
-        self._safe_quit_runwindow()
+        self._end_page_keep_window() # runcheck reuses it
         self.runcheck()
     def _affirm_scope_text(self,affirmable,ftype):
         """Human summary of WHAT 'Trust' would affirm, so the choice isn't blind:
@@ -1913,7 +1913,6 @@ class Sort(Categories):
         else:
             self.sortitem=self.present_sense(item)
         self.ui.runwindow.waitdone()
-        log.info("Going to wait for {item}".format(item=self.sortitem))
         if not self.sortitem:
             log.info("{item} empty; returning".format(item=self.sortitem))
             return
@@ -2185,9 +2184,23 @@ class Sort(Categories):
         if macrosort: #generalize
             self.program.alphabet.save_settings()
             self.program.settings.storesettingsfile('alphabet')
-        self.ui.runwindow._next_page_follows=True # maybesort opens the next page
-        self.ui.runwindow.on_quit()
+        self._end_page_keep_window() # maybesort opens the next page
         return 1
+    def _end_page_keep_window(self):
+        """A page is done and maybesort opens the next one: KEEP the run window
+        for it. Each page used to quit its window, which webview only hides
+        (never frees), so getrunwindow found it gone and built another — one
+        new native window per page, ~10 open files each, until a long session
+        died with "Too many open files" (Kent 2026-12-03, 2026-12-14). The next
+        getrunwindow reuses this one (hides it, empties it, covers it with the
+        wait); if no page follows, the flow's own quit closes it as before."""
+        rw=self.ui.runwindow
+        try:
+            rw.cancel_drive_work()
+        except Exception:
+            pass
+        log.info("page done; run window %s kept for the next page",
+                 getattr(rw,'_wid','?'))
     def re_presort(self):
         self.program.status.presorted(False)
         self.runcheck()
@@ -2643,10 +2656,9 @@ class Sort(Categories):
                 updatestatus(False) #on *finishing* with one/none
         else:
                 updatestatus(True)
-        # maybesort restarts on this return and opens the next page: don't flash
-        # the task window in between (webview; tkinter ignores the attribute).
-        self.ui.runwindow._next_page_follows=True
-        self.ui.runwindow.on_quit()
+        # maybesort restarts on this return and opens the next page, in this
+        # same window (_end_page_keep_window).
+        self._end_page_keep_window()
         return 1
     # Flagging the SECOND-TO-LAST member of a group used to remove the last one
     # with it: at two-or-fewer remaining, one "not this" cleared them all, on the
@@ -3079,8 +3091,7 @@ class Sort(Categories):
                 log.info("Runwindow exited.")
                 return
             pairs=get_pairs()
-        self.ui.runwindow._next_page_follows=True # maybesort opens the next page
-        self.ui.runwindow.on_quit()
+        self._end_page_keep_window() # maybesort opens the next page
         return 1
     def tryNAgain(self):
         check=self.program.params.check()

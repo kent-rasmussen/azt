@@ -37,6 +37,26 @@ Confirmed by Kent (2026-12-16):
 # Version 1.15.69 (2026-12-16)
 
 Awaiting verification:
+- **The log is much shorter** (audit of a 19-hour log: ~80% of lines expected to go).
+  - Gone: success echoes ("Checking that removal worked", "Field removal succeeded"), "Going to
+    wait for <Frame…>", "SGBF refresh called", and four finished diagnostics (DIAG-verify-wrap,
+    -virt, -rowheight, -chartimg). "Leaving placement to the compositor" is said once per run.
+  - Letter presort: one "letter ‘g’ ← item (+N pooled)" line per item, not one per pooled member;
+    "‘g’ removed from verified list" only when it was verified (it said so ~8,000 times wrongly).
+  - Form update: one "update forms: N words — …" summary per pass; every word changed or refused
+    still has its own line. The per-word CHECK/OK/UNCHANGED lines need `--log-formconform`.
+  - Webview window mechanics (show/hide, fits, page and widget waits) need `--log-windows`.
+    Always logged: windows made, a fit that changed size, content wider than a fullscreen
+    window, a page wait of 1 s or more, and layout faults (once per kind, then at 10×, 100×…).
+  - Quieter: the polygraph notice (once per polygraph), "Stored … settings", "No sorted groups
+    recorded yet", "Group added" (one line per page now), and the duplicate "Removing sense"
+    from verify pages.
+- **Long sessions no longer pile up windows** (webview; the cause of "Too many open files",
+  2026-12-03 and 2026-12-14). Each sort, verify and join page, and each move to the next check,
+  profile or category, closed its window, which webview only hides; the next page then made a new
+  one, ~10 open files each, never freed. The window is now kept and reused for the next page.
+  Also: the open-files limit is raised at startup (Linux/macOS), and if a session still gets near
+  it, A-Z+T says so once and asks you to restart soon.
 - **"Same vowels/consonants" pool codes drop " apart"**: `C1=C2=p`, `V1=V2=a`, as before pooling.
   Which pool a word joins is decided by its profile (CaCa's V1=V2 is pooled and stored in the pool
   field; Caa's is not, and stays in the CVV field). Codes stored as `… apart=x` are renamed once,

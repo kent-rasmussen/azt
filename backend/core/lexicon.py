@@ -530,6 +530,7 @@ class Segments(Senses):
                     sense.annotationvaluebyftypelang(self.program.params.ftype(),self.analang,
                                                      str(key),form_ori)
                 sense.textvaluebyftypelang(self.program.params.ftype(),self.analang,built)
+                self._fc_count('built')
                 log.info("DIAG-formconform RESULT %s BUILD %r→%r profile=%s "
                          "(from verified segments)", sense.id, form_ori, built,
                          sense.cvprofilevalue(self.program.params.ftype()))
@@ -603,8 +604,9 @@ class Segments(Senses):
                 else:
                     prev=formvalue
                     formvalue=self.rxdict.update(formvalue,check,value)
-                    log.info("DIAG-formconform CHECK %s %s=%s: %r>%r",
-                             sense.id, check, value, prev, formvalue)
+                    if '--log-formconform' in sys.argv: # per word: behind a switch
+                        log.info("DIAG-formconform CHECK %s %s=%s: %r>%r",
+                                 sense.id, check, value, prev, formvalue)
         if not error:
             # Conform the candidate form to the word's TARGET profile (the confirmed
             # cvprofile, CONSTRAINED to the verified primitives above): the form must
@@ -627,8 +629,9 @@ class Segments(Senses):
             if target and target!='Invalid':
                 got=self.rxdict.profileofform(formvalue,ps)
                 if got==target:
-                    log.info("DIAG-formconform OK %s: %r>%r reads %s",
-                             sense.id, form_ori, formvalue, target)
+                    if '--log-formconform' in sys.argv:
+                        log.info("DIAG-formconform OK %s: %r>%r reads %s",
+                                 sense.id, form_ori, formvalue, target)
                 else:
                     self.rxdict.profileofform(formvalue,ps,diag=True) # breakdown on failure only
                     conf=self._conform_form_to_profile(formvalue,target,annodict,ps)
@@ -639,6 +642,7 @@ class Segments(Senses):
                                  newform, drops, ins, target)
                         formvalue=newform
                     else:
+                        self._fc_count('refused')
                         log.error("DIAG-formconform RESULT %s REFUSE %r✗%r reads %s "
                                  "target=%s segs=[%s] (left unchanged)", sense.id,
                                  form_ori, formvalue, got, target, segstr)
@@ -665,13 +669,17 @@ class Segments(Senses):
                 key=max([int(i) for i in annodict.keys() if i.isdigit()]+[-1])+1
                 sense.annotationvaluebyftypelang(self.program.params.ftype(),self.analang,
                                                     str(key),form_ori)
+                self._fc_count('changed')
                 log.info("DIAG-formconform RESULT %s COMMIT %r→%r target=%s segs=[%s] "
                          "(old form saved as anno %s)", sense.id, form_ori, formvalue,
                          target, segstr, key)
             else:
-                log.info("DIAG-formconform RESULT %s UNCHANGED %r target=%s segs=[%s]",
-                         sense.id, form_ori, target, segstr)
+                self._fc_count('unchanged')
+                if '--log-formconform' in sys.argv:
+                    log.info("DIAG-formconform RESULT %s UNCHANGED %r target=%s segs=[%s]",
+                             sense.id, form_ori, target, segstr)
         else:
+            self._fc_count('refused (conflict)')
             log.info("DIAG-formconform RESULT %s REFUSE(conflict) %r target=%s segs=[%s]",
                      sense.id, form_ori, target, segstr)
         if write:
@@ -736,22 +744,40 @@ class Segments(Senses):
     def setitemgroup(self,item,check,group,**kwargs):
         # log.info(_("Setting segment sort group"))
         item.annotationvaluebyftypelang(self.program.params.ftype(),self.analang,check,group)
+    def _fc_count(self,outcome):
+        """Tally one word's form-update outcome for the pass summary."""
+        t=getattr(self,'_fc_tally',None)
+        if t is not None:
+            t[outcome]=t.get(outcome,0)+1
+    def _fc_summary(self,n):
+        """ONE line per update-forms pass (audit 2026-12-03: 11,500 per-word lines
+        a pass; those are behind --log-formconform now, and every word changed or
+        refused still gets its own line)."""
+        t=getattr(self,'_fc_tally',None) or {}
+        self._fc_tally=None
+        log.info("update forms: %d words — %s", n,
+                 ', '.join('{} {}'.format(v,k) for k,v in sorted(t.items()))
+                 or 'nothing to do')
     def updateformsallchecks(self):
         """Generator: updates forms from annotations for every sense."""
         log.info(_("updateformsallchecks"))
         senses=self.program.db.senses
         n=len(senses)
+        self._fc_tally={}
         for i, sense in enumerate(senses):
             self.updateformtoannotations(sense)
             yield i * 100 // n if n else 100
+        self._fc_summary(n)
         self.maybewrite()
     def updateformsbycheck(self):
         """Generator: updates forms from annotations for current check."""
         senses=list(self.getsensesincheck())
         n=len(senses)
+        self._fc_tally={}
         for i, sense in enumerate(senses):
             self.updateformtoannotations(sense,self.check)
             yield i * 100 // n if n else 100
+        self._fc_summary(n)
         self.maybewrite()
     def update_annotations_to_glyphs(self):
         """Generator: updates annotations for all glyphs, yields 0-100 progress.

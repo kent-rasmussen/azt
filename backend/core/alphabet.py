@@ -384,7 +384,10 @@ class Alphabet():
             cvts=[c for c,glyphs in d.items() if glyph in glyphs]
             for c in cvts:
                 d[c].remove(glyph)
-        log.info(_("‘{glyph}’ removed from verified list").format(glyph=glyph))
+        if cvts:
+            # only when it WAS verified: this runs on every member added, and
+            # said "removed" ~8,000 times in one presort with nothing removed
+            log.info(_("‘{glyph}’ removed from verified list").format(glyph=glyph))
         # LETTER DISTINCTIONS SURVIVE A MEMBERSHIP CHANGE (Kent 2026-12-02,
         # reversing the 2026-10-02 rule for LETTERS only): one group moving in or
         # out of a letter doesn't call in question that two letters are different,
@@ -951,10 +954,16 @@ class Alphabet():
         """Give `item` — pooled, its whole unit — the letter `glyph`. Returns the
         recurring conflicts (as before; pooled, of any of the unit's items)."""
         recurring=set()
-        for i in self.unit_items(item):
+        unit=self.unit_items(item)
+        for i in unit:
             r=self._mark_item_glyph(i,glyph)
             if r:
                 recurring|=set(r)
+        # ONE line per item marked, not one per pooled member: a presort pass
+        # logged 8,000 of these in 46 s (audit 2026-12-03). Failures still log
+        # each (_mark_item_glyph).
+        log.info("letter ‘%s’ ← %s%s", glyph, item,
+                 " (+{} pooled)".format(len(unit)-1) if len(unit)>1 else "")
         return recurring
     def _mark_item_glyph(self,item,glyph):
         # INVARIANT (Kent 2026-07-27): NA belongs to SORTING only — there is no
@@ -977,9 +986,7 @@ class Alphabet():
         recurring_conflicts=self.remove_conflicting_items(item,glyph) #other group from same check
         self.add_glyph_member(item,glyph)
         self.mark_item_macrosorted(item)
-        if item in self.glyph_members()[glyph]:
-            log.info(_("mark_item_glyph added ‘{item}’ to ‘{glyph}’").format(item=item, glyph=glyph))
-        else:
+        if item not in self.glyph_members()[glyph]:
             log.info(_("mark_item_glyph failed to add ‘{item}’ to ‘{glyph}’").format(item=item, glyph=glyph))
             # log.info(f"{self.glyph_members()=}")
         return recurring_conflicts

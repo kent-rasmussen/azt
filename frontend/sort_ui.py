@@ -1224,40 +1224,10 @@ class SortPresenter(PresenterBase):
                                 targets_parent=buttonframe.content,
                                 less=lambda: self._beside_px(runwindow.frame,
                                                              buttonframe))
-                # DIAG verify_wrap_container: WHICH widget has an honest width?
-                # Two guesses have now been wrong, and the second failed for a
-                # structural reason worth writing down: ScrollingFrame sizes its
-                # canvas FROM the content (`if contentrw > self.maxwidth …
-                # width=self.maxwidth`, else it tracks contentrw), so
-                # canvas ← content ← wraplength ← canvas is a CLOSED LOOP that
-                # settles at whatever it started small at and cannot grow. Any
-                # container whose width is derived from its children is
-                # unusable here by construction.
-                #   So print the whole chain once, after idle so the numbers are
-                # real, and pick the widest thing whose width comes from the
-                # LAYOUT rather than from what is inside it. after_idle, not
-                # update_idletasks: no synchronous round-trip (Wayland).
-                def _diag_widths():
-                    try:
-                        w=[]
-                        for name,widget in (('content',buttonframe.content),
-                                        ('canvas',buttonframe.canvas),
-                                        ('scrollframe',buttonframe),
-                                        ('runwindow.frame',runwindow.frame),
-                                        ('toplevel',runwindow)):
-                            try:
-                                w.append('{}={}'.format(name,
-                                            widget.winfo_width()))
-                            except Exception as e:
-                                w.append('{}=?({})'.format(name,e))
-                        log.info("DIAG-verify-wrap widths: %s | bc=%s | "
-                                "reserve=96",' '.join(w),bc)
-                    except Exception as e:
-                        log.info("DIAG-verify-wrap failed: %s",e)
-                try:
-                    runwindow.after_idle(_diag_widths)
-                except Exception:
-                    pass
+                # (DIAG-verify-wrap removed 2026-12-16: it settled the
+                # container on 2026-09-03 — the measurements are quoted above.
+                # ScrollingFrame sizes its canvas FROM the content, so any
+                # container whose width comes from its children is unusable.)
             def _place_range(start,end):
                 for slot in range(start,end):
                     if runwindow.exitFlag.istrue():
@@ -1421,18 +1391,8 @@ class SortPresenter(PresenterBase):
         buttonframe._no_shrink=True
         buttonframe._width_floor=0
         buttonframe._box_floor=0
-        # DIAG-virt (2026-07-27, grep to remove): the numbers that discriminate
-        # the "big verify page shows only its title" failure. Two candidates,
-        # both in this function: (a) rowH inflated by a tall UNSCALED image in
-        # row 0/1 — every row then inherits it as minsize, and rows*rowH can
-        # pass the X11 32767px scroll-region cap; (b) the mapped window is
-        # computed from a STALE yview, since the run window is REUSED and the
-        # user reaches the previous page's OK button by scrolling to its bottom.
-        _pinned=nrows*rowH
-        log.info("DIAG-virt setup: rows=%d rowH=%d (measured=%d%s; reqheights "
-                 "%s) pinned=%dpx%s", nrows, rowH, _measured,
-                 '' if _measured>=10 else ' → fallback 80', _reqh, _pinned,
-                 ' OVER the 32767px X11 scroll cap!' if _pinned>32767 else '')
+        # (DIAG-virt removed 2026-12-16: the "big verify page shows only its
+        # title" failure it discriminated was fixed and confirmed in 1.11.3.)
         # A NEW page starts at the top, and must NOT inherit the previous page's
         # scroll offset: the run window is REUSED, and the user reaches the last
         # page's OK button by scrolling to its bottom. yview is a fraction of the
@@ -1473,15 +1433,6 @@ class SortPresenter(PresenterBase):
                 lo,hi=0,min(nrows,visible+buf)
             if state['win']==(lo,hi): return
             state['win']=(lo,hi)
-            # BEFORE the grid calls (DIAG-reveal discipline: a wedge must name
-            # its step). Counts come from rowmap, so this needs no Tk call.
-            log.info("DIAG-virt window: canvas h=%d%s yview=%s top=%.4f "
-                     "first=%d visible=%d → mapping rows [%d,%d) of %d "
-                     "(mapped=%d unmapped=%d)", ch_raw,
-                     (' → screen estimate %d' % ch) if ch_raw<=1 else '',
-                     yv, top, first, visible, lo, hi, nrows,
-                     sum(1 for r in rowmap if lo<=r<hi),
-                     sum(1 for r in rowmap if not lo<=r<hi))
             for r,ws in rowmap.items():
                 vis=lo<=r<hi
                 for w in ws:
@@ -2024,31 +1975,8 @@ class SortPresenter(PresenterBase):
                 pass # not every widget/backend carries every option
         b['image'] = self.set_sense_illustration(sense)
         b['compound'] = 'left'
-        # ONE-SHOT height breakdown (Kent 2026-08-31: verify rows far taller than
-        # their one line of text, on Windows). Three candidates — font, image, or
-        # padding — and inspection has not settled it: rows WITHOUT an
-        # illustration are as tall as rows with one, which rules the image out,
-        # and lowverticalspace=true already gives ipady=0/pady=1, which rules out
-        # the padding I was asked to reduce. So measure instead of infer. Once per
-        # page build, on the first row, and every field wrapped: a diagnostic must
-        # never be what breaks the page.
-        if not getattr(self,'_logged_row_height',False):
-            self._logged_row_height=True
-            try:
-                import tkinter.font as _tkfont
-                b.update_idletasks()
-                f=_tkfont.Font(font=b['font'])
-                img=b['image']
-                log.info("DIAG-rowheight: button req=%s actual=%s | frame req=%s "
-                         "| font %r linespace=%s | image h=%s | widget pady=%r "
-                         "ipady(grid)=%r | scale=%s",
-                         b.winfo_reqheight(), b.winfo_height(),
-                         bf.winfo_reqheight() if bf is not None else 'n/a',
-                         b['font'], f.metrics('linespace'),
-                         (b.tk.call('image','height',img) if img else 0),
-                         b['pady'], ipady, self.theme.scale)
-            except Exception as e:
-                log.info("DIAG-rowheight failed: %s", e)
+        # (DIAG-rowheight removed 2026-12-16: it answered its question — the
+        # font's linespace, 79 — in 2026-09.)
         self._note_slot(row, column, bf if bf is not None else b)
         if menu_items:
             self.attach_context_menu(b, menu_items)

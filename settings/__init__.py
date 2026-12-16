@@ -656,7 +656,9 @@ class Settings(SettingsUI):
                     current_data = domain_mgr.load()
                     current_data.update(domain_data)
                     domain_mgr.save(current_data)
-                    _log.info(_("Stored {setting} settings in new {domain} domain").format(setting=setting, domain=domain_name))
+                    # debug: every routine save (775 in one log). Wording kept, so
+                    # its translations still apply.
+                    _log.debug(_("Stored {setting} settings in new {domain} domain").format(setting=setting, domain=domain_name))
 
         # Legacy .ini/.dat files are no longer written.
         # Migration to JSON domain files is complete.

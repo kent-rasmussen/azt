@@ -1851,7 +1851,8 @@ class StatusDict(dict):
                 # which is a different question from groups, and after a presort
                 # has assigned everything there may be none (Kent 2026-09-02).
                 # Groups absent is simply not the deciding fact for sort.
-                log.info(_("No sorted groups recorded yet for this slice — "
+                # debug (audit 2026-12-03): ~14 per status refresh buried it
+                log.debug(_("No sorted groups recorded yet for this slice — "
                     "normal before sorting starts. Groups aren’t what sort "
                     "needs (it needs a word to sort); verify and join do need "
                     "one. (using {kwargs} node {sn})"

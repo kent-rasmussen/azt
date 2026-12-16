@@ -10,6 +10,7 @@ except NameError:
     def _(x):
         return x
 log=logsetup.getlog(__name__)
+_POLYGRAPH_NOTICED=set() # polygraphs already noticed this run (rxdict.update)
 # logsetup.setlevel('INFO',log) #for this file
 logsetup.setlevel('DEBUG',log) #for this file
 """This is called from a number of places"""
@@ -422,13 +423,12 @@ class RegexDict(object):
         # log.info(f"List of matches found: {matches}")
         # log.info("updated {} > {}".format(tori,t))
         for match in matches:
-            if len(match)>1:
-                txt=_("NOTICE: ‘{match}’ was removed from this form. Remove it from the "
-                "polygraph settings once it is gone altogether.").format(match=match)
-                try:
-                    log.info(txt)
-                except NameError:
-                    log.info(txt)
+            # once per polygraph per run: advice about settings, not news about
+            # each form (611 lines in one log, audit 2026-12-03)
+            if len(match)>1 and match not in _POLYGRAPH_NOTICED:
+                _POLYGRAPH_NOTICED.add(match)
+                log.info(_("NOTICE: ‘{match}’ was removed from this form. Remove it from the "
+                    "polygraph settings once it is gone altogether.").format(match=match))
         return t
     def makegroup(self,x,**kwargs):
         """this makes (x|y) format from C+D+N, etc.,
